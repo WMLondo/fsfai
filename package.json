@@ -1,6 +1,6 @@
 {
   "name": "@alejandrohn/fsfai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "CLI para generar entornos ya configurados",
   "type": "module",
   "license": "MIT",
