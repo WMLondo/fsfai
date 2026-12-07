@@ -6,6 +6,7 @@ export type Orm = "drizzle" | "typeorm";
 export type ExpoPackage =
   | "heroui-native"
   | "uniwind"
+  | "keyboard-controller"
   | "better-auth"
   | "vector-icons"
   | "react-hook-form"

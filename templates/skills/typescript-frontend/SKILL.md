@@ -21,8 +21,11 @@ Do not add ESLint or Prettier.
 - Pure, stateless functions with a single responsibility.
 - Consistent, readable names across the codebase.
 - Named exports only. No `export default` (except route and config files that require it).
-- Organize code by feature and colocate related modules.
-- `type` instead of `interface` and `Array<T>` instead of `T[]`.
+- Organize code in `modules/<Page>/` (`index.tsx` + `components/` + `constants/` + `hooks/` + `schemas/` + `types/`),
+  kebab-case file names. Shared code (2+ modules) lives in `src/common/`.
+- Constants in `constants/<name>.constants.ts`, never inline at the top of a component file.
+- One exported type per file in the module's `types/` folder (`types/<name>.type.ts`), never a catch-all `types.ts`.
+{{stackRules}}- `type` instead of `interface` and `Array<T>` instead of `T[]`.
 
 ## Which reference to load
 
@@ -35,6 +38,7 @@ Read only the reference the task needs:
 | Writing functions: arguments, optionals, return types, purity | `references/functions.md` |
 | Constants, `as const`, enums, `null`/`undefined` | `references/variables.md` |
 | Naming variables, functions, types, generics, components, hooks, props, handlers; comments | `references/naming.md` |
-| Where to put a file, folder structure, imports | `references/source-organization.md` |
+| Where to put a file, folder structure, imports, file naming, forms | `references/source-organization.md` |
 | Components, props, hooks and state in React / React Native | `references/react.md` |
 | Writing or reviewing tests | `references/tests.md` |
+{{stackReferences}}

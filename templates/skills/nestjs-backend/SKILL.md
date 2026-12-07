@@ -56,12 +56,44 @@ Each feature module (`src/<name>/`) contains:
 
 ```
 src/<name>/
-├── <name>.constant.ts
+├── constants/
+│   ├── <constant-name>.constants.ts   # one constant per file
+│   └── index.ts
+├── dto/
+├── types/
+│   ├── <type-name>.type.ts            # one type per file
+│   └── index.ts
+├── utils/
+│   ├── <what-it-does>.ts              # one function per file (+ its <what-it-does>.spec.ts)
+│   └── index.ts
 ├── <name>.controller.ts
 ├── <name>.service.ts
 ├── <name>.module.ts
 └── index.ts
 ```
+
+- **Constants**: one per file in `constants/`, named after it (`MAX_UPLOAD_BYTES` →
+  `constants/max-upload-bytes.constants.ts`). A type derived from a constant lives in the same file, so
+  they never import each other:
+  ```ts
+  export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+  export type AllowedImageType = (typeof ALLOWED_IMAGE_TYPES)[number];
+  ```
+- **Types**: one per file in `types/` (`UserContext` → `types/user-context.type.ts`).
+- **Functions**: no loose functions inside services, controllers, guards or DTO files. Each goes to
+  `utils/<what-it-does>.ts`, one per file. Generic helpers go to `src/shared/utils/`.
+- Inside a `constants/`, `types/` or `utils/` folder, siblings import each other by file
+  (`./unsupported-filter.js`); from outside, always through the folder's `index.ts`.
+
+## External clients
+
+Every client of an external service (storage, payments, email…) lives in `src/clients/<client>/` and is
+registered by `ClientsModule` (`src/clients/clients.module.ts`; create it with the first client):
+
+- `<client>-sdk.provider.ts` — `FactoryProvider` that builds the SDK from `ConfigService` (the client's
+  configuration), under a token in `constants/`.
+- `<client>.client.ts` — the injectable wrapper feature modules use. It injects the SDK token.
+- Feature modules add `ClientsModule` to their `imports` and inject the wrapper (`PaymentsClient`).
 
 ## File names
 

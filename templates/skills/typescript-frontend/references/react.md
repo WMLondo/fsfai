@@ -6,7 +6,9 @@ Applies equally to Next.js and Expo.
 
 - Functional components as arrow functions with named exports.
 - Props are typed with `type <Component>Props`.
-- One component per file, with the same name as the file.
+- One component per file. The file is the kebab-case of the component name (`SignInForm` → `sign-in-form.tsx`).
+- In pages and module components, `className` is for layout only; visual styling comes from the shared components
+  (see the styling reference of each app).
 
 ```tsx
 type ProductItemProps = {

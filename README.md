@@ -57,7 +57,7 @@ A summary is shown, then the project is created.
 | App | Default folder | What gets configured |
 | --- | --- | --- |
 | **NestJS** | `apps/api` | ESM backend on PostgreSQL with **Drizzle** or **TypeORM** (you choose), Better Auth, nestjs-pino, class-validator, Scalar API docs at `/openapi.json`, Vitest, and tables split by schema. |
-| **Expo** | `apps/mobile` | Packages installed with `expo install` (SDK-compatible versions): HeroUI Native, Uniwind, Better Auth client, Expo Vector Icons, React Hook Form, TanStack Query, Zod, FlashList. Providers are wired up. |
+| **Expo** | `apps/mobile` | Packages installed with `expo install` (SDK-compatible versions): HeroUI Native (with its mandatory and optional peers), Uniwind, Keyboard Controller, Better Auth client, Expo Vector Icons, React Hook Form, TanStack Query, Zod, FlashList. Providers are wired up: `GestureHandlerRootView` (outermost) → `HeroUINativeProvider` → `KeyboardProvider` → `QueryClientProvider`, and `global.css` gets the HeroUI Native `@source` resolved to wherever `node_modules/heroui-native` was installed. |
 | **Next.js** | `apps/web` | Better Auth, React Hook Form, Zod, Lucide React, shadcn/ui, nuqs, Sonner and a `cn` helper (clsx + tailwind-merge), already connected. |
 
 You pick which packages each front-end app gets; all are selected by default.
@@ -66,7 +66,7 @@ You pick which packages each front-end app gets; all are selected by default.
 
 - **`packages/api-client`** (created whenever NestJS is selected): types and resources generated from the NestJS OpenAPI document, used as `api.user.find({ name: 'user' })`. Regenerate with `<pm> run api:generate`. Front-end apps get it as a workspace dependency.
 - **Oxc:** ESLint and Prettier are replaced by Oxlint and Oxfmt across the monorepo (`lint`, `format`, `format:check` scripts).
-- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions, plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`) in `.claude/skills/` or `.agents/skills/`.
+- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions, plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`) in `.claude/skills/` or `.agents/skills/`. The frontend skill only ships the references of the apps you picked (`web.md`, `web-styling.md`, `mobile.md`, `mobile-styling.md`). With Claude Code and Expo, `apps/<expo>/.claude/settings.json` enables the official Expo plugin.
 - **External skills:** optional skills installed with `skills add` (currently `Klerith/fernando-skills`: `/spec` and `/spec-impl`). If the network fails, the CLI prints the command to retry and keeps going.
 
 ### Example result

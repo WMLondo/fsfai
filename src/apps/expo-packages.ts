@@ -3,6 +3,8 @@ import type { ExpoPackage } from "../types.js";
 /**
  * Paquetes base elegibles de la app Expo. Única fuente de la lista de paquetes que
  * instala `expo install` por cada opción (incluidos sus peers, según su documentación).
+ * HeroUI Native: peers obligatorios y opcionales del quick-start de su MCP (`@heroui/native-mcp`);
+ * `expo install` elige las versiones compatibles con el SDK dentro de esos rangos.
  */
 export const EXPO_PACKAGES: Record<ExpoPackage, { label: string; install: ReadonlyArray<string> }> = {
   "heroui-native": {
@@ -16,9 +18,16 @@ export const EXPO_PACKAGES: Record<ExpoPackage, { label: string; install: Readon
       "react-native-svg",
       "tailwind-variants",
       "tailwind-merge",
+      // Opcionales: BottomSheet, Dialog, Menu, Popover, Select, Toast (`presentation="bottom-sheet"`).
+      "react-native-screens",
+      "@lodev09/react-native-true-sheet",
     ],
   },
   uniwind: { label: "Uniwind", install: ["uniwind", "tailwindcss"] },
+  "keyboard-controller": {
+    label: "Keyboard Controller",
+    install: ["react-native-keyboard-controller"],
+  },
   "better-auth": {
     label: "Better Auth",
     install: [
@@ -42,6 +51,7 @@ export const EXPO_PACKAGES: Record<ExpoPackage, { label: string; install: Readon
 export const EXPO_PACKAGE_ORDER: ReadonlyArray<ExpoPackage> = [
   "heroui-native",
   "uniwind",
+  "keyboard-controller",
   "better-auth",
   "vector-icons",
   "react-hook-form",

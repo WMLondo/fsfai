@@ -25,6 +25,9 @@ const SRC_DIR = "src";
 // Carpetas vacías de `src/common/`; `.gitkeep` para que git las versione.
 const COMMON_EMPTY_DIRS = ["consts", "hooks", "lib", "types"];
 const GLOBAL_CSS = path.join(SRC_DIR, "global.css");
+const HEROUI_STYLES_IMPORT = '@import "heroui-native/styles";';
+const HEROUI_PACKAGE = "heroui-native";
+const COMMON_COMPONENTS_INDEX = path.join(SRC_DIR, "common", "components", "index.tsx");
 const ENV_FILE = ".env";
 const ENV_CONTENT = "EXPO_PUBLIC_API_URL=http://localhost:3001\n";
 const PATH_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -83,6 +86,16 @@ export async function configureExpoApp(options: ProjectOptions, app: ExpoAppSele
   if (has("uniwind")) {
     await configureUniwind(dir, has("heroui-native"));
   }
+  if (has("heroui-native")) {
+    await writeTemplate(
+      dir,
+      "hero-ui-config.constants.ts",
+      path.join(SRC_DIR, "common", "consts", "hero-ui-config.constants.ts"),
+    );
+  }
+  if (has("keyboard-controller")) {
+    await configureKeyboardController(dir, has("uniwind"));
+  }
   await writeRootLayout(dir, app.packages);
   if (has("tanstack-query")) {
     await writeTemplate(dir, "query-client.ts", path.join(SRC_DIR, "common", "lib", "query-client.ts"));
@@ -110,6 +123,46 @@ export async function installExpoPackages(options: ProjectOptions, app: ExpoAppS
   if (code !== 0) {
     log.error(`expo install falló en apps/${app.name} (código de salida ${code}).`);
     process.exit(1);
+  }
+  if (app.packages.includes("heroui-native")) {
+    await writeHeroUiSource(options, app);
+  }
+}
+
+/**
+ * Añade a `global.css` el `@source` de HeroUI Native, relativo al propio `global.css`, hacia
+ * `node_modules/heroui-native/lib`. Necesita la instalación hecha: con pnpm el paquete queda en
+ * `apps/<expo>/node_modules` y con npm se eleva al `node_modules` de la raíz.
+ * Desde heroui-native 1.0.8 la librería registra su propio `@source`; se deja explícito igualmente.
+ */
+async function writeHeroUiSource(options: ProjectOptions, app: ExpoAppSelection): Promise<void> {
+  const dir = appDir(options, app);
+  const cssFile = path.join(dir, GLOBAL_CSS);
+  const libDir = findInstalledPackage(dir, projectRoot(options), HEROUI_PACKAGE);
+  if (!libDir || !existsSync(cssFile)) {
+    log.warn(`No se encontró ${HEROUI_PACKAGE} en node_modules: global.css queda sin @source.`);
+    return;
+  }
+  const relative = path.relative(path.dirname(cssFile), path.join(libDir, "lib")).split(path.sep).join("/");
+  const source = [
+    "",
+    "/* heroui-native lib inside node_modules, relative to this file (built-in from heroui-native 1.0.8). */",
+    `@source "${relative.startsWith(".") ? relative : `./${relative}`}";`,
+  ].join("\n");
+  const css = await readFile(cssFile, "utf8");
+  await writeFile(cssFile, css.replace(HEROUI_STYLES_IMPORT, `${HEROUI_STYLES_IMPORT}\n${source}`));
+}
+
+/** Primer `node_modules/<pkg>` subiendo desde `from` hasta `root` (incluido), o `undefined`. */
+function findInstalledPackage(from: string, root: string, pkg: string): string | undefined {
+  for (let current = from; ; current = path.dirname(current)) {
+    const candidate = path.join(current, "node_modules", pkg);
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+    if (current === root || current === path.dirname(current)) {
+      return undefined;
+    }
   }
 }
 
@@ -194,7 +247,9 @@ async function configureBase(dir: string, app: ExpoAppSelection): Promise<void> 
     await writeFile(path.join(common, emptyDir, ".gitkeep"), "");
   }
 
-  await writeTemplate(dir, "HomePage.tsx", path.join(SRC_DIR, "modules", "HomePage", "index.tsx"), {
+  // Con Uniwind, sin `StyleSheet`: solo `className` (skill typescript-frontend).
+  const homePage = app.packages.includes("uniwind") ? "HomePage.uniwind.tsx" : "HomePage.tsx";
+  await writeTemplate(dir, homePage, path.join(SRC_DIR, "modules", "HomePage", "index.tsx"), {
     appName: app.name,
   });
   await writeTemplate(dir, "index.tsx", path.join(routesDir(dir), "index.tsx"));
@@ -213,6 +268,22 @@ async function configureUniwind(dir: string, withHeroUi: boolean): Promise<void>
   await writeTemplate(dir, "global.css", GLOBAL_CSS, {
     heroUiStyles: withHeroUi ? '\n@import "heroui-native/styles";' : "",
   });
+}
+
+// --- Keyboard Controller -----------------------------------------------------
+
+/** `KeyboardAwareScrollView` compartido en `@common/components` (con `className` si hay Uniwind). */
+async function configureKeyboardController(dir: string, withUniwind: boolean): Promise<void> {
+  const template = withUniwind ? "keyboard-aware-scroll-view.tsx" : "keyboard-aware-scroll-view.plain.tsx";
+  await writeTemplate(
+    dir,
+    template,
+    path.join(SRC_DIR, "common", "components", "keyboard-aware-scroll-view.tsx"),
+  );
+  await writeFile(
+    path.join(dir, COMMON_COMPONENTS_INDEX),
+    'export { KeyboardAwareScrollView } from "./keyboard-aware-scroll-view";\n',
+  );
 }
 
 // --- Layout raíz -------------------------------------------------------------
@@ -239,15 +310,21 @@ async function writeRootLayout(dir: string, packages: ReadonlyArray<ExpoPackage>
     const cssPath = path.relative(path.join(dir, routes), path.join(dir, GLOBAL_CSS));
     imports.push(`import "${cssPath.split(path.sep).join("/")}";`);
   }
+  // GestureHandlerRootView es el wrapper más externo (`flex: 1`) y HeroUINativeProvider su hijo directo.
   if (packages.includes("heroui-native")) {
     imports.push(
+      'import { HERO_UI_CONFIG } from "@common/consts/hero-ui-config.constants";',
       'import { HeroUINativeProvider } from "heroui-native";',
       'import { GestureHandlerRootView } from "react-native-gesture-handler";',
     );
     wrappers.push(
       { open: "<GestureHandlerRootView style={{ flex: 1 }}>", close: "</GestureHandlerRootView>" },
-      { open: "<HeroUINativeProvider>", close: "</HeroUINativeProvider>" },
+      { open: "<HeroUINativeProvider config={HERO_UI_CONFIG}>", close: "</HeroUINativeProvider>" },
     );
+  }
+  if (packages.includes("keyboard-controller")) {
+    imports.push('import { KeyboardProvider } from "react-native-keyboard-controller";');
+    wrappers.push({ open: "<KeyboardProvider>", close: "</KeyboardProvider>" });
   }
   if (packages.includes("tanstack-query")) {
     imports.push(
