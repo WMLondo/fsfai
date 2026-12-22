@@ -1,9 +1,9 @@
 import { cancel, confirm, isCancel, multiselect, select, text } from "@clack/prompts";
 import { AI_AGENT_LABELS } from "./ai/agents.js";
-import { EXTERNAL_SKILL_IDS, EXTERNAL_SKILLS } from "./ai/external-skills.js";
+import { describeExternalSkill, EXTERNAL_SKILL_IDS, EXTERNAL_SKILLS } from "./ai/external-skills.js";
 import { FRAMEWORK_ORDER, FRAMEWORKS } from "./apps/frameworks.js";
-import type { AiAgent, ExternalSkillId, Framework, PackageManager } from "./types.js";
-import { validateAppName, validateProjectName } from "./validate.js";
+import type { AiAgent, ExternalSkillId, Framework, PackageManager, ProjectKind } from "./types.js";
+import { validateAppName, validateProjectName, validateScope } from "./validate.js";
 
 export function exitOnCancel<T>(value: T): Exclude<T, symbol> {
   if (isCancel(value)) {
@@ -45,6 +45,35 @@ export async function askPackageManager(): Promise<PackageManager> {
       ],
     }),
   );
+}
+
+export async function askProjectKind(): Promise<ProjectKind> {
+  return exitOnCancel(
+    await select<ProjectKind>({
+      message: "¿Qué tipo de proyecto?",
+      initialValue: "apps",
+      options: [
+        { value: "apps", label: "Apps", hint: "NestJS, Expo y/o Next.js" },
+        {
+          value: "ui-library",
+          label: "Librería UI",
+          hint: "React + React Native, theming, Storybook y docs con Starlight",
+        },
+      ],
+    }),
+  );
+}
+
+/** Scope npm de los paquetes de la librería UI, con `@`. Por defecto, el nombre del proyecto. */
+export async function askScope(projectName: string): Promise<string> {
+  const scope = exitOnCancel(
+    await text({
+      message: "Scope npm de los paquetes",
+      initialValue: `@${projectName}`,
+      validate: validateScope,
+    }),
+  );
+  return scope.trim();
 }
 
 /** Multiselect de frameworks. Devuelve los elegidos en orden: nestjs, expo, nextjs. */
@@ -90,17 +119,17 @@ export async function askAiAgent(): Promise<AiAgent> {
   );
 }
 
-/** Multiselect de repos de skills externas; todo marcado y se puede no elegir ninguno. */
+/** Multiselect de skills externas: las opcionales van sin marcar y se puede no elegir ninguna. */
 export async function askExternalSkills(): Promise<ExternalSkillId[]> {
   const selected = exitOnCancel(
     await multiselect<ExternalSkillId>({
       message: "Skills externas para el agente",
       required: false,
-      initialValues: EXTERNAL_SKILL_IDS,
+      initialValues: EXTERNAL_SKILL_IDS.filter((id) => EXTERNAL_SKILLS[id].selectedByDefault),
       options: EXTERNAL_SKILL_IDS.map((id) => ({
         value: id,
         label: EXTERNAL_SKILLS[id].label,
-        hint: `${EXTERNAL_SKILLS[id].repo}: ${EXTERNAL_SKILLS[id].skills.map((skill) => `/${skill}`).join(", ")}`,
+        hint: describeExternalSkill(id),
       })),
     }),
   );

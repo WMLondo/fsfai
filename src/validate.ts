@@ -67,3 +67,12 @@ export function validateAppName(
 
   return undefined;
 }
+
+/** Scope npm con `@` (`@acme`): el nombre sigue las mismas reglas que un paquete. */
+export function validateScope(value: string | undefined): string | undefined {
+  const scope = (value ?? "").trim();
+  if (!scope.startsWith("@")) {
+    return 'El scope empieza por "@": por ejemplo, @acme.';
+  }
+  return validatePackageName(scope.slice(1), "El scope");
+}

@@ -27,3 +27,6 @@ src/
 
 - Imports: `@modules/*` and `@common/*` across folders, relative inside a module.
 {{keyboardRule}}
+{{listRule}}
+- **Actions that write run once**: wrap them in `useSingleFlight` from `@common/hooks`. Its lock is synchronous, so a
+  double tap before the re-render does not send twice; `isPending` alone arrives too late.

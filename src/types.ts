@@ -1,7 +1,8 @@
 export type PackageManager = "pnpm" | "npm";
 export type Framework = "nestjs" | "expo" | "nextjs";
 export type AiAgent = "claude" | "other";
-export type ExternalSkillId = "fernando-skills";
+export type ExternalSkillId = "fernando-skills" | "project-charter-ia" | "apple-design";
+export type ProjectKind = "apps" | "ui-library";
 export type Orm = "drizzle" | "typeorm";
 export type ExpoPackage =
   | "heroui-native"
@@ -33,10 +34,22 @@ export type NestAppSelection = Extract<AppSelection, { framework: "nestjs" }>;
 export type ExpoAppSelection = Extract<AppSelection, { framework: "expo" }>;
 export type NextAppSelection = Extract<AppSelection, { framework: "nextjs" }>;
 
-export interface ProjectOptions {
+type BaseProjectOptions = {
   name: string; // nombre validado del proyecto y de la carpeta
   packageManager: PackageManager;
   aiAgent: AiAgent;
   externalSkills: ReadonlyArray<ExternalSkillId>;
+};
+
+export type AppsProjectOptions = BaseProjectOptions & {
+  kind: "apps";
   apps: ReadonlyArray<AppSelection>; // en orden: nestjs, expo, nextjs
-}
+};
+
+export type UiLibraryProjectOptions = BaseProjectOptions & {
+  kind: "ui-library";
+  scope: string; // scope npm de los paquetes, con `@`: `@acme`
+  apps: ReadonlyArray<AppSelection>; // vacío: sus apps (docs y storybooks) son fijas
+};
+
+export type ProjectOptions = AppsProjectOptions | UiLibraryProjectOptions;

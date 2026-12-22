@@ -1,0 +1,31 @@
+{
+  "name": "storybook-web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "storybook": "storybook dev -p 6006 --no-open",
+    "build": "storybook build",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "{{scope}}/react": "{{workspaceVersion}}",
+    "{{scope}}/theme": "{{workspaceVersion}}",
+    "react": "latest",
+    "react-dom": "latest"
+  },
+  "devDependencies": {
+    "@repo/typescript-config": "{{workspaceVersion}}",
+    "@storybook/addon-a11y": "latest",
+    "@storybook/addon-docs": "latest",
+    "@storybook/addon-themes": "latest",
+    "@storybook/react-vite": "latest",
+    "@tailwindcss/vite": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "storybook": "latest",
+    "tailwindcss": "latest",
+    "typescript": "latest",
+    "vite": "latest"
+  }
+}

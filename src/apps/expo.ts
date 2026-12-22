@@ -23,7 +23,7 @@ const RESET_ANSWER = "n\n";
 const TEMPLATES = "expo";
 const SRC_DIR = "src";
 // Carpetas vacías de `src/common/`; `.gitkeep` para que git las versione.
-const COMMON_EMPTY_DIRS = ["consts", "hooks", "lib", "types"];
+const COMMON_EMPTY_DIRS = ["consts", "lib", "types"];
 const GLOBAL_CSS = path.join(SRC_DIR, "global.css");
 const HEROUI_STYLES_IMPORT = '@import "heroui-native/styles";';
 const HEROUI_PACKAGE = "heroui-native";
@@ -103,6 +103,8 @@ export async function configureExpoApp(options: ProjectOptions, app: ExpoAppSele
   if (has("better-auth")) {
     await configureBetterAuth(options, app, dir);
   }
+
+  await writeTypeReferences(dir, has("uniwind"));
 
   log.step(`Configurada la app Expo en apps/${app.name} (${describeExpoPackages(app.packages)})`);
 }
@@ -206,6 +208,16 @@ async function removeResetScriptEntry(packageJsonPath: string): Promise<void> {
 
 // --- Helpers -----------------------------------------------------------------
 
+/**
+ * Tipos de los `.css` y de `className`. Los archivos que genera Metro (`expo-env.d.ts`, `uniwind-types.d.ts`) no
+ * existen hasta el primer arranque: sin este, `check-types` falla en un clon limpio o en CI.
+ */
+async function writeTypeReferences(dir: string, uniwind: boolean): Promise<void> {
+  const types = ["expo/types", ...(uniwind ? ["uniwind/types"] : [])];
+  const lines = types.map((name) => `/// <reference types="${name}" />\n`);
+  await writeFile(path.join(dir, "types.d.ts"), lines.join(""));
+}
+
 /** Renderiza `templates/expo/<template>` en `<dir>/<target>`. */
 async function writeTemplate(
   dir: string,
@@ -246,6 +258,9 @@ async function configureBase(dir: string, app: ExpoAppSelection): Promise<void> 
     await mkdir(path.join(common, emptyDir), { recursive: true });
     await writeFile(path.join(common, emptyDir, ".gitkeep"), "");
   }
+
+  await writeTemplate(dir, "use-single-flight.ts", path.join(SRC_DIR, "common", "hooks", "use-single-flight.ts"));
+  await writeFile(path.join(common, "hooks", "index.ts"), 'export { useSingleFlight } from "./use-single-flight";\n');
 
   // Con Uniwind, sin `StyleSheet`: solo `className` (skill typescript-frontend).
   const homePage = app.packages.includes("uniwind") ? "HomePage.uniwind.tsx" : "HomePage.tsx";

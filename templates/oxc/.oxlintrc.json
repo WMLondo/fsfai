@@ -4,7 +4,8 @@
   "categories": { "correctness": "error", "suspicious": "warn" },
   "rules": {
     "typescript/no-explicit-any": "error",
-    "typescript/consistent-type-imports": "error"
+    "typescript/consistent-type-imports": "error",
+    "react/react-in-jsx-scope": "off"
   },
   "overrides": [
     {
@@ -17,9 +18,17 @@
       }
     },
     {
-      "files": ["apps/*/src/app/**", "apps/*/app/**", "**/*.config.*"],
+      "files": {{frontendDtsFiles}},
+      "rules": { "typescript/consistent-type-definitions": "off" }
+    },
+    {
+      "files": {{backendFiles}},
+      "rules": { "typescript/consistent-type-imports": "off" }
+    },
+    {
+      "files": ["apps/*/src/app/**", "apps/*/app/**", "**/*.config.*", "**/*.stories.tsx", "**/.storybook/**", "**/.rnstorybook/**", "apps/*/App.tsx"],
       "rules": { "import/no-default-export": "off" }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/.next/**", "**/.expo/**", "**/generated/**"]
+  "ignorePatterns": [".claude/skills/**", ".agents/skills/**", "**/storybook.requires.ts", "**/dist/**", "**/.next/**", "**/.expo/**", "**/generated/**", "**/lib/module/**", "**/lib/typescript/**", "**/storybook-static/**", "**/.astro/**"]
 }

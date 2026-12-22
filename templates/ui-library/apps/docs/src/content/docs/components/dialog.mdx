@@ -1,0 +1,40 @@
+---
+title: Dialog
+description: Asks for a decision above the current screen.
+---
+
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { DialogExample } from '../../../examples/dialog-example';
+import dialogSource from '../../../examples/dialog-example.tsx?raw';
+import Preview from '../../../components/Preview.astro';
+
+<Preview>
+  <DialogExample client:load />
+</Preview>
+
+<Tabs syncKey="platform">
+  <TabItem label="React">
+    <Code code={dialogSource} lang="tsx" />
+  </TabItem>
+  <TabItem label="React Native">
+    ```tsx
+    import { Button, Dialog } from '{{scope}}/react-native';
+
+    export const DeleteProject = () => (
+      <Dialog.Root>
+        <Dialog.Trigger asChild>
+          <Button variant="danger">Delete project</Button>
+        </Dialog.Trigger>
+        <Dialog.Content>
+          <Dialog.Title>Delete project?</Dialog.Title>
+          <Dialog.Close asChild>
+            <Button variant="secondary">Cancel</Button>
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Root>
+    );
+    ```
+  </TabItem>
+</Tabs>
+
+React changes the element with `render` (Base UI). React Native uses `asChild`.

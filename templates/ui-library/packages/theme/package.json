@@ -1,0 +1,20 @@
+{
+  "name": "{{scope}}/theme",
+  "version": "0.0.0",
+  "description": "Design tokens and themes shared by {{scope}}/react and {{scope}}/react-native",
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "files": ["dist", "tokens.json"],
+  "exports": {
+    "./web.css": "./dist/web.css",
+    "./native.css": "./dist/native.css",
+    "./tokens.json": "./tokens.json",
+    "./themes.json": "./dist/themes.json",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node scripts/build-css.mjs",
+    "test": "node --test"
+  },
+  "publishConfig": { "access": "public" }
+}

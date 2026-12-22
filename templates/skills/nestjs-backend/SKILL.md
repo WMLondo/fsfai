@@ -20,6 +20,8 @@ App: `{{nestAppPath}}`. Package manager: **{{packageManager}}**.
   - `default.ts` — shared values.
   - `development.ts`, `production.ts`, `test.ts` — override `default` based on `NODE_ENV`.
 - Environment variables are documented in `.env.sample`. For development, copy it to `.env` (which is not committed).
+- `src/config/env.ts` validates and types every variable with Zod at startup. To add one: declare it there, map it in
+  `envs/default.ts` and document it in `.env.sample`. Rules across several variables go in `validate-config.ts`.
 - Never read `process.env` outside `src/config/`. The rest of the code uses the injected configuration.
 
 ## Folder structure
@@ -115,6 +117,24 @@ registered by `ClientsModule` (`src/clients/clients.module.ts`; create it with t
 - Table name in the database: `<schema>.<schema>_<table>`.
   - Example: `src/database/schemas/usr/user.ts` → table `usr.usr_user`.
 - ORM: **{{ormLabel}}** on PostgreSQL. How to add tables, query and migrate: [references/{{orm}}.md](references/{{orm}}.md).
+
+## Health and local infrastructure
+
+- `GET /health` answers 200 while the process is alive. `GET /health/ready` checks the dependencies and answers 503 if one
+  is down: add each new one (Redis, storage…) to `HealthService` and `ReadinessChecksDto`.
+- Local dependencies run with the root `docker-compose.yml` (`{{packageManager}} run infra:up`).
+
+## Lists
+
+- Offset pagination: the query DTO extends `PaginationQueryDto` (`page`, `limit`, `q`), the service returns
+  `PaginatedDto<T>` and the endpoint is documented with `@ApiPaginatedResponse(ItemDto)` (all in `src/common/`).
+- `total` uses the **same** filter as the page. The order ends with `id` as a tie-breaker, so pages never overlap.
+- Small lists that hang from a parent (the contacts of a client) are plain arrays.
+
+## Dates
+
+- The api returns ISO 8601 in UTC; it does not format dates. Every date column is `timestamptz`.
+- Time zones are IANA names (`America/Mexico_City`), only used to display dates and to compute local boundaries.
 
 ## Validation, logging and documentation
 

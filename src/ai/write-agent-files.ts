@@ -24,12 +24,28 @@ function appPaths(apps: ReadonlyArray<AppSelection>): string {
 }
 
 function buildAppsList(options: ProjectOptions): string {
+  if (options.kind === "ui-library") {
+    return [
+      `- \`packages/theme\` — \`${options.scope}/theme\`: design tokens and themes for both platforms`,
+      `- \`packages/react\` — \`${options.scope}/react\`: Base UI + Tailwind CSS`,
+      `- \`packages/react-native\` — \`${options.scope}/react-native\`: unstyled primitives + Uniwind`,
+      "- `apps/storybook-web`, `apps/storybook-native` — Storybook for each platform",
+      "- `apps/docs` — Starlight documentation",
+    ].join("\n");
+  }
   return options.apps
     .map((app) => `- \`apps/${app.name}\` — ${FRAMEWORKS[app.framework].label}`)
     .join("\n");
 }
 
 function buildRules(options: ProjectOptions): string {
+  if (options.kind === "ui-library") {
+    return [
+      "- Whenever you touch code in `packages/` or `apps/`, always use the `ui-library` skill.",
+      "- A component is done when it has its story in both Storybooks (if it exists on both platforms), its docs page and its export.",
+      "- Colors and radii live only in `packages/theme/tokens.json`. Never hard-code them in a component.",
+    ].join("\n");
+  }
   const rules: string[] = [];
   const backend = appsOf(options, BACKEND_FRAMEWORKS);
   const frontend = appsOf(options, FRONTEND_FRAMEWORKS);
@@ -58,9 +74,11 @@ function buildExternalSkills(options: ProjectOptions): string {
     return "";
   }
   const lines = options.externalSkills.map((id) => {
-    const { repo, skills } = EXTERNAL_SKILLS[id];
-    const skillList = skills.map((skill) => `\`/${skill}\``).join(", ");
-    return `- \`${repo}\` — ${skillList}. Reinstall: \`${formatCommand(externalSkillCommand(options, id))}\``;
+    const skill = EXTERNAL_SKILLS[id];
+    const skillList = skill.skills.map((name) => `\`/${name}\``).join(", ");
+    return skill.source === "bundled"
+      ? `- ${skillList} — ${skill.label}. Included in this repository.`
+      : `- \`${skill.repo}\` — ${skillList}. Reinstall: \`${formatCommand(externalSkillCommand(options, skill.repo))}\``;
   });
   return ["", "## External skills", "", ...lines].join("\n");
 }
@@ -73,7 +91,12 @@ export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
   const instructions = await renderTemplate("agent/instructions.md", {
     projectName: options.name,
     packageManager: options.packageManager,
+    devCommand:
+      options.kind === "ui-library"
+        ? `- \`${options.packageManager} run storybook\` — Storybook for React (\`storybook:ios\` / \`storybook:android\` for native).\n- \`${options.packageManager} run docs\` — documentation site.`
+        : `- \`${options.packageManager} run dev\` — starts every app in development mode.`,
     appsList: buildAppsList(options),
+    packagesLine: options.kind === "apps" ? "- `packages/` — shared monorepo packages.\n" : "",
     rules: buildRules(options),
     externalSkills: buildExternalSkills(options),
   });
@@ -83,7 +106,19 @@ export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
   const skillsDir = path.join(root, target.skillsDir);
   await writeBackendSkill(options, skillsDir);
   await writeFrontendSkill(options, skillsDir);
+  await writeUiLibrarySkill(options, skillsDir);
   await writeExpoAgentSettings(options);
+}
+
+async function writeUiLibrarySkill(options: ProjectOptions, skillsDir: string): Promise<void> {
+  if (options.kind !== "ui-library") {
+    return;
+  }
+  await copyTemplateDir("skills/ui-library", path.join(skillsDir, "ui-library"), {
+    scope: options.scope,
+    packageManager: options.packageManager,
+  });
+  log.step(`Creada la skill ui-library en ${path.relative(projectRoot(options), skillsDir)}`);
 }
 
 // Plugin oficial de Expo para Claude Code, activado solo dentro de la app Expo.
@@ -133,7 +168,15 @@ type StackReference = {
 const KEYBOARD_RULE = `- **Every screen with inputs scrolls in \`KeyboardAwareScrollView\`** from \`@common/components\`
   (react-native-keyboard-controller, under the \`KeyboardProvider\` in \`src/app/_layout.tsx\`), never a plain
   \`ScrollView\` or \`KeyboardAvoidingView\`. Add \`keyboardShouldPersistTaps="handled"\` so a tap on a button doesn't
-  only close the keyboard. An action pinned to the bottom goes in the library's \`KeyboardStickyView\`.`;
+  only close the keyboard. An action pinned to the bottom goes in the library's \`KeyboardStickyView\`.
+  Exception: a chat (inverted list + fixed composer) wraps both in one \`KeyboardAvoidingView\`, so the messages rise
+  together with the input.`;
+
+const LIST_RULE = `- **Every data list renders with \`FlashList\`** (\`@shopify/flash-list\` v2), never \`FlatList\` or \`.map()\` inside a
+  \`ScrollView\`. Flatten grouped lists into a discriminated union (\`{ kind: 'section' } | { kind: 'row' }\`, built by a
+  pure, tested function) with \`getItemType\`; the screen's header goes in \`ListHeaderComponent\`. v2 positions items
+  absolutely, so \`gap\` in the content container does not space them: pad each item instead. Small fixed menus stay
+  plain views.`;
 
 /** Referencias por app (web, mobile y su estilo) según las apps y paquetes elegidos. */
 function stackReferences(web: NextAppSelection | undefined, mobile: ExpoAppSelection | undefined): StackReference[] {
@@ -183,6 +226,7 @@ async function writeFrontendSkill(options: ProjectOptions, skillsDir: string): P
     webAppPath: web ? `apps/${web.name}` : "",
     mobileAppPath: mobile ? `apps/${mobile.name}` : "",
     keyboardRule: mobile?.packages.includes("keyboard-controller") ? KEYBOARD_RULE : "",
+    listRule: mobile?.packages.includes("flash-list") ? LIST_RULE : "",
     stackRules: references.flatMap((ref) => (ref.rule ? [`${ref.rule}\n`] : [])).join(""),
     stackReferences: references.map((ref) => `| ${ref.task} | \`references/${ref.file}\` |\n`).join(""),
   });

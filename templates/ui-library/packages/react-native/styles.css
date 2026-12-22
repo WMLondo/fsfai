@@ -1,0 +1,3 @@
+/* Registers the class names of the components. The tokens come from `{{scope}}/theme/native.css`: the app imports it itself,
+   because Uniwind compiles the CSS imported from a package on its own, where the theme variants do not exist yet. */
+@source './src';

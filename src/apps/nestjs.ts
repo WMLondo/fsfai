@@ -68,6 +68,11 @@ const APP_SCRIPTS: Readonly<Record<string, string>> = {
 const EMPTY_DIRS = ["public", "typings", path.join("database", "migrations")];
 const ENV_SAMPLE = ".env.sample";
 const ENV_FILE = ".env";
+const COMPOSE_FILE = "docker-compose.yml";
+const INFRA_SCRIPTS: Readonly<Record<string, string>> = {
+  "infra:up": "docker compose up -d --wait",
+  "infra:down": "docker compose down",
+};
 const NEXT_DEV_ORIGIN = "http://localhost:3000";
 
 export const ORMS: ReadonlyArray<Orm> = ["drizzle", "typeorm"];
@@ -116,6 +121,7 @@ export async function configureNestApp(options: ProjectOptions, app: NestAppSele
   await replaceJestWithVitest(dir);
   await copyCommonTemplate(options, app, dir);
   await copyOrmTemplate(options, app, dir);
+  await writeDockerCompose(options);
   if (options.packageManager === "pnpm") {
     await allowPnpmBuilds(projectRoot(options), PNPM_ALLOW_BUILDS);
   }
@@ -302,6 +308,23 @@ async function copyCommonTemplate(
       Object.keys(TEST_SCRIPTS).map((name) => [name, pkg.scripts?.[name] ?? TEST_SCRIPTS[name]]),
     );
     pkg.scripts = { ...APP_SCRIPTS, ...testScripts };
+  });
+}
+
+// --- Infraestructura local ----------------------------------------------------
+
+/** Postgres local en la raíz (`docker-compose.yml`), con los datos de `DATABASE_URL` de `.env.sample`. */
+async function writeDockerCompose(options: ProjectOptions): Promise<void> {
+  const root = projectRoot(options);
+  await writeFile(
+    path.join(root, COMPOSE_FILE),
+    await renderTemplate(path.join(TEMPLATES, COMPOSE_FILE), {
+      projectName: options.name,
+      packageManager: options.packageManager,
+    }),
+  );
+  await updatePackageJson(root, (pkg) => {
+    pkg.scripts = { ...pkg.scripts, ...INFRA_SCRIPTS };
   });
 }
 

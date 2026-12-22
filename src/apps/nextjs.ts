@@ -22,7 +22,7 @@ const SRC_DIR = "src";
 const APP_DIR = path.join(SRC_DIR, "app");
 const COMMON_LIB = path.join(SRC_DIR, "common", "lib");
 // Carpetas vacías de `src/common/`; `.gitkeep` para que git las versione.
-const COMMON_EMPTY_DIRS = ["consts", "hooks", "lib", "types"];
+const COMMON_EMPTY_DIRS = ["consts", "lib", "types"];
 const ENV_FILE = ".env.local";
 const ENV_CONTENT = "NEXT_PUBLIC_API_URL=http://localhost:3001\n";
 const PNPM_WORKSPACE = "pnpm-workspace.yaml";
@@ -202,6 +202,9 @@ async function configureBase(options: ProjectOptions, dir: string, app: NextAppS
     await mkdir(path.join(common, emptyDir), { recursive: true });
     await writeFile(path.join(common, emptyDir, ".gitkeep"), "");
   }
+
+  await writeTemplate(dir, "use-submit-lock.ts", path.join(SRC_DIR, "common", "hooks", "use-submit-lock.ts"));
+  await writeFile(path.join(common, "hooks", "index.ts"), 'export { useSubmitLock } from "./use-submit-lock";\n');
 
   await writeTemplate(dir, "HomePage.tsx", path.join(SRC_DIR, "modules", "HomePage", "index.tsx"), {
     appName: app.name,

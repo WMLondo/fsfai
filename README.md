@@ -1,6 +1,9 @@
 # fsfai
 
-Interactive CLI that generates a ready-to-use [Turborepo](https://turborepo.com) monorepo with NestJS, Expo and/or Next.js apps already configured, Oxc tooling, a typed API client and AI agent instructions.
+Interactive CLI that generates a ready-to-use [Turborepo](https://turborepo.com) monorepo already configured, with Oxc tooling and AI agent instructions. It creates two kinds of project:
+
+- **Apps:** NestJS, Expo and/or Next.js, with a typed API client.
+- **UI library:** React and React Native components with shared theming, Storybook and a documentation site.
 
 Every dependency is installed at its latest version when you create the project.
 
@@ -43,10 +46,11 @@ Requirements:
 All questions are asked before anything is created:
 
 1. Confirm you want to create a new project.
-2. Project name (must be a valid npm package name and a folder that does not exist yet).
-3. Package manager: `pnpm` (default) or `npm`.
-4. Which apps to create: NestJS, Expo, Next.js (any combination).
-5. For each app: its folder name under `apps/` and its options (see below).
+2. Kind of project: apps or UI library.
+3. Project name (must be a valid npm package name and a folder that does not exist yet).
+4. Package manager: `pnpm` (default) or `npm`.
+5. Apps: which ones to create (any combination) and, for each, its folder name under `apps/` and its options (see below).
+   UI library: the npm scope of its packages (`@acme`).
 6. Which AI agent you use: Claude Code (`CLAUDE.md`) or other (`AGENTS.md`).
 7. External skills to install for the agent.
 
@@ -62,12 +66,27 @@ A summary is shown, then the project is created.
 
 You pick which packages each front-end app gets; all are selected by default.
 
+NestJS also gets environment variables validated at startup, `/health` and `/health/ready`, pagination and column helpers, and a `docker-compose.yml` with Postgres (`<pm> run infra:up`).
+
+### UI library
+
+| Folder | What it is |
+| --- | --- |
+| `packages/theme` | `tokens.json` with the light, dark and ocean themes. It generates the CSS for both platforms. |
+| `packages/react` | Components on **Base UI**, Tailwind CSS, tailwind-variants and `cn`. |
+| `packages/react-native` | Unstyled primitives (`/primitives`) and components styled with **Uniwind**, on Reanimated, Worklets, Gesture Handler, Safe Area Context, SVG, Screens, FlashList, True Sheet and Keyboard Controller. |
+| `apps/storybook-web` | Storybook for React, with a theme switcher (`<pm> run storybook`). |
+| `apps/storybook-native` | On-device Storybook in an Expo development build (`<pm> run storybook:ios` / `storybook:android`). Expo Go does not work: some modules have native code. |
+| `apps/docs` | **Starlight** site with live examples (`<pm> run docs`). |
+
+Both libraries use compound components with the same names (`Dialog.Root`, `Dialog.Trigger`…). Starter components: Button, Card, Dialog, Switch and TextField on both; Sheet, List, Screen, Spinner and KeyboardAwareScrollView on React Native.
+
 ### Shared packages and tooling
 
 - **`packages/api-client`** (created whenever NestJS is selected): types and resources generated from the NestJS OpenAPI document, used as `api.user.find({ name: 'user' })`. Regenerate with `<pm> run api:generate`. Front-end apps get it as a workspace dependency.
 - **Oxc:** ESLint and Prettier are replaced by Oxlint and Oxfmt across the monorepo (`lint`, `format`, `format:check` scripts).
-- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions, plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`) in `.claude/skills/` or `.agents/skills/`. The frontend skill only ships the references of the apps you picked (`web.md`, `web-styling.md`, `mobile.md`, `mobile-styling.md`). With Claude Code and Expo, `apps/<expo>/.claude/settings.json` enables the official Expo plugin.
-- **External skills:** optional skills installed with `skills add` (currently `Klerith/fernando-skills`: `/spec` and `/spec-impl`). If the network fails, the CLI prints the command to retry and keeps going.
+- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions, plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`) or for the library (`ui-library`) in `.claude/skills/` or `.agents/skills/`. The frontend skill only ships the references of the apps you picked (`web.md`, `web-styling.md`, `mobile.md`, `mobile-styling.md`). With Claude Code and Expo, `apps/<expo>/.claude/settings.json` enables the official Expo plugin.
+- **External skills:** optional skills. `Klerith/fernando-skills` (`/spec` and `/spec-impl`) and `dickwu/apple-design-skill` (Apple Human Interface Guidelines, unofficial) are installed with `skills add`; `project-charter-ia` ships with the CLI. If the network fails, the CLI prints the command to retry and keeps going.
 
 ### Example result
 
