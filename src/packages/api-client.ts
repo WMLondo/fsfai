@@ -3,10 +3,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { log } from "@clack/prompts";
 import { FRONTEND_FRAMEWORKS } from "../apps/frameworks.js";
-import { appDir, projectRoot } from "../apps/shared.js";
+import { appDir, projectRoot, WORKSPACE_VERSION } from "../apps/shared.js";
 import { run } from "../run.js";
 import { copyTemplateDir } from "../templates.js";
 import { readPackageJson, writePackageJson } from "../tooling/package-json.js";
+import { setTurboTasks } from "../tooling/turbo.js";
 import type { PackageManager, ProjectOptions } from "../types.js";
 
 const TEMPLATE = "api-client";
@@ -16,12 +17,6 @@ const EXPORT_TASK = "openapi:export";
 const GENERATE_SCRIPT = "api:generate";
 const NEXT_CONFIG = "next.config.ts";
 const NEXT_CONFIG_OPENING = /(const\s+nextConfig\s*:\s*NextConfig\s*=\s*\{)/;
-
-// Versión de una dependencia de workspace según el gestor.
-const WORKSPACE_VERSION: Record<PackageManager, string> = {
-  pnpm: "workspace:*",
-  npm: "*",
-};
 
 // `<pm> run generate` solo en `@repo/api-client`.
 const FILTER_ARGS: Record<PackageManager, string> = {
@@ -53,20 +48,10 @@ export async function createApiClientPackage(options: ProjectOptions): Promise<v
     [GENERATE_SCRIPT]: `turbo run ${EXPORT_TASK} && ${pm} ${FILTER_ARGS[pm]} run generate`,
   };
   await writePackageJson(file, pkg);
-  await addTurboExportTask(root);
+  // `turbo run` solo ejecuta tareas declaradas. Escribe fuera de la app: sin caché.
+  await setTurboTasks(root, { [EXPORT_TASK]: { cache: false } });
 
   log.step(`Creado ${PACKAGE_NAME} en ${PACKAGE_DIR}`);
-}
-
-/** `turbo run` solo ejecuta tareas declaradas en `turbo.json`. Escribe fuera de la app: sin caché. */
-async function addTurboExportTask(root: string): Promise<void> {
-  const file = path.join(root, "turbo.json");
-  if (!existsSync(file)) {
-    return;
-  }
-  const turbo = JSON.parse(await readFile(file, "utf8")) as { tasks?: Record<string, unknown> };
-  turbo.tasks = { ...turbo.tasks, [EXPORT_TASK]: { cache: false } };
-  await writeFile(file, `${JSON.stringify(turbo, null, 2)}\n`);
 }
 
 /** Añade `@repo/api-client` a las apps front y, en Next.js, a `transpilePackages`. */

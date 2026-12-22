@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import 'uniwind';
+@import '{{scope}}/theme/native.css';
+@import '{{scope}}/react-native/styles.css';

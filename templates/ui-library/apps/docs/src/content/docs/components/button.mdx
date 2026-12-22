@@ -1,0 +1,35 @@
+---
+title: Button
+description: Runs an action.
+---
+
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { ButtonExample } from '../../../examples/button-example';
+import buttonSource from '../../../examples/button-example.tsx?raw';
+import Preview from '../../../components/Preview.astro';
+
+<Preview>
+  <ButtonExample client:load />
+</Preview>
+
+<Tabs syncKey="platform">
+  <TabItem label="React">
+    <Code code={buttonSource} lang="tsx" />
+  </TabItem>
+  <TabItem label="React Native">
+    ```tsx
+    import { Button } from '{{scope}}/react-native';
+
+    export const Save = () => <Button onPress={() => {}}>Save</Button>;
+    ```
+  </TabItem>
+</Tabs>
+
+## Props
+
+| Prop | Values | Default |
+| --- | --- | --- |
+| `variant` | `primary`, `secondary`, `outline`, `ghost`, `danger` | `primary` |
+| `size` | `sm`, `md`, `lg` | `md` |
+| `disabled` | `boolean` | `false` |
+| `loading` | `boolean` (React Native) | `false` |

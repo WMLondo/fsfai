@@ -1,26 +1,13 @@
 import { intro, log, outro } from "@clack/prompts";
 import { AI_AGENT_LABELS } from "./ai/agents.js";
-import { handleCliArgs } from "./cli-args.js";
-import { EXTERNAL_SKILLS, installExternalSkills } from "./ai/external-skills.js";
-import { writeAgentFiles } from "./ai/write-agent-files.js";
-import {
-  askExpoPackages,
-  createExpoApp,
-  describeExpoPackages,
-  installExpoPackages,
-} from "./apps/expo.js";
+import { EXTERNAL_SKILLS } from "./ai/external-skills.js";
+import { askExpoPackages, describeExpoPackages } from "./apps/expo.js";
 import { FRAMEWORKS } from "./apps/frameworks.js";
-import { askNestOptions, createNestApp, ORM_LABELS } from "./apps/nestjs.js";
+import { askNestOptions, ORM_LABELS } from "./apps/nestjs.js";
 import { describeNextPackages } from "./apps/next-packages.js";
-import { askNextPackages, createNextApp, installNextPackages } from "./apps/nextjs.js";
-import { projectRoot } from "./apps/shared.js";
-import {
-  createApiClientPackage,
-  generateApiClient,
-  hasApiClient,
-  linkToFrontApps,
-} from "./packages/api-client.js";
-import { cleanTurboTemplate, createTurbo } from "./create-turbo.js";
+import { askNextPackages } from "./apps/nextjs.js";
+import { handleCliArgs } from "./cli-args.js";
+import { createProject } from "./create-project.js";
 import {
   askAiAgent,
   askAppName,
@@ -28,23 +15,12 @@ import {
   askExternalSkills,
   askFrameworks,
   askPackageManager,
+  askProjectKind,
   askProjectName,
+  askScope,
 } from "./prompts.js";
-import { run } from "./run.js";
-import { formatMonorepo, setupOxc } from "./tooling/oxc.js";
-import { setupVscode } from "./tooling/vscode.js";
 import type { AppSelection, Framework, ProjectOptions } from "./types.js";
-
-async function createApp(options: ProjectOptions, app: AppSelection): Promise<void> {
-  switch (app.framework) {
-    case "nestjs":
-      return createNestApp(options, app);
-    case "expo":
-      return createExpoApp(options, app);
-    case "nextjs":
-      return createNextApp(options, app);
-  }
-}
+import { describeUiLibrary } from "./ui-library/ui-library.js";
 
 async function askAppSelection(framework: Framework, name: string): Promise<AppSelection> {
   switch (framework) {
@@ -82,16 +58,25 @@ async function askApps(): Promise<AppSelection[]> {
   return apps;
 }
 
-async function installDependencies(options: ProjectOptions): Promise<void> {
-  log.step(`Instalando dependencias: ${options.packageManager} install`);
-  const code = await run(options.packageManager, ["install"], {
-    cwd: projectRoot(options),
-    stdio: "inherit",
-  });
-  if (code !== 0) {
-    log.error(`${options.packageManager} install falló (código de salida ${code}).`);
-    process.exit(1);
+/** Líneas con lo que contiene el proyecto, para el resumen y el mensaje final. */
+function describeContents(options: ProjectOptions): string[] {
+  return options.kind === "ui-library" ? describeUiLibrary(options) : options.apps.map(describeApp);
+}
+
+async function askProjectOptions(): Promise<ProjectOptions> {
+  const kind = await askProjectKind();
+  const name = await askProjectName();
+  const packageManager = await askPackageManager();
+  if (kind === "ui-library") {
+    const scope = await askScope(name);
+    const aiAgent = await askAiAgent();
+    const externalSkills = await askExternalSkills();
+    return { kind, name, packageManager, scope, apps: [], aiAgent, externalSkills };
   }
+  const apps = await askApps();
+  const aiAgent = await askAiAgent();
+  const externalSkills = await askExternalSkills();
+  return { kind, name, packageManager, apps, aiAgent, externalSkills };
 }
 
 async function main(): Promise<void> {
@@ -100,13 +85,8 @@ async function main(): Promise<void> {
 
   // Todas las preguntas antes de ejecutar nada.
   await askConfirmCreate();
-  const name = await askProjectName();
-  const packageManager = await askPackageManager();
-  const apps = await askApps();
-  const aiAgent = await askAiAgent();
-  const externalSkills = await askExternalSkills();
-
-  const options: ProjectOptions = { name, packageManager, aiAgent, externalSkills, apps };
+  const options = await askProjectOptions();
+  const contents = describeContents(options).map((line) => `  - ${line}`);
   log.info(
     [
       `Proyecto: ${options.name}`,
@@ -117,47 +97,17 @@ async function main(): Promise<void> {
           ? options.externalSkills.map((id) => EXTERNAL_SKILLS[id].label).join(", ")
           : "ninguna externa"
       }`,
-      "Apps:",
-      ...options.apps.map((app) => `  - ${describeApp(app)}`),
+      "Contenido:",
+      ...contents,
     ].join("\n"),
   );
 
-  await createTurbo(options);
-  await cleanTurboTemplate(projectRoot(options));
-  await setupOxc(projectRoot(options), options.apps);
-  await setupVscode(projectRoot(options));
+  await createProject(options);
 
-  for (const app of options.apps) {
-    await createApp(options, app);
-  }
-  if (hasApiClient(options)) {
-    await createApiClientPackage(options);
-    await linkToFrontApps(options);
-  }
-
-  await installDependencies(options);
-  // `expo install` necesita el `expo` local que instala el paso anterior.
-  for (const app of options.apps) {
-    if (app.framework === "expo") {
-      await installExpoPackages(options, app);
-    } else if (app.framework === "nextjs") {
-      await installNextPackages(options, app);
-    }
-  }
-  // Una sola vez, con todo instalado; un fallo solo avisa (SPEC 07).
-  if (hasApiClient(options)) {
-    await generateApiClient(options);
-  }
-  await writeAgentFiles(options);
-  // Depende de la red; un fallo solo avisa (SPEC 08).
-  await installExternalSkills(options);
-  await formatMonorepo(projectRoot(options), options.packageManager);
-
-  const appLines = options.apps
-    .map((app) => `   - apps/${app.name} (${FRAMEWORKS[app.framework].label})`)
-    .join("\n");
+  const pm = options.packageManager;
+  const next = options.kind === "ui-library" ? [`${pm} run storybook`, `${pm} run docs`] : [`${pm} run dev`];
   outro(
-    `Proyecto creado con estas apps:\n\n${appLines}\n\nPróximos pasos:\n\n   cd ${options.name}\n   ${options.packageManager} run dev`,
+    `Proyecto creado:\n\n${contents.join("\n")}\n\nPróximos pasos:\n\n${[`cd ${options.name}`, ...next].map((line) => `   ${line}`).join("\n")}`,
   );
 }
 

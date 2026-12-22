@@ -17,6 +17,8 @@ async function bootstrap(): Promise<void> {
   // @thallesp/nestjs-better-auth vuelve a añadir los body parsers para el resto de rutas.
   const app = await NestFactory.create(AppModule, { bodyParser: false, bufferLogs: true });
   app.useLogger(app.get(Logger));
+  // SIGTERM (Docker, despliegues) cierra las conexiones antes de salir.
+  app.enableShutdownHooks();
 
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),

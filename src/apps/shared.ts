@@ -4,8 +4,14 @@ import path from "node:path";
 import { log } from "@clack/prompts";
 import { RUNNERS } from "../create-turbo.js";
 import { run } from "../run.js";
-import type { AppSelection, ProjectOptions } from "../types.js";
+import type { AppSelection, PackageManager, ProjectOptions } from "../types.js";
 import { FRAMEWORKS } from "./frameworks.js";
+
+/** Versión de una dependencia de workspace según el gestor. */
+export const WORKSPACE_VERSION: Record<PackageManager, string> = {
+  pnpm: "workspace:*",
+  npm: "*",
+};
 
 /** Ruta absoluta de la raíz del monorepo (creado en el directorio actual). */
 export function projectRoot(options: ProjectOptions): string {

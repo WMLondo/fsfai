@@ -1,0 +1,21 @@
+# Dependencias locales de la api, que corre en el host: `{{packageManager}} run infra:up`.
+# Si el puerto 5432 está ocupado: `POSTGRES_PORT=5433 {{packageManager}} run infra:up` y ajusta DATABASE_URL.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: {{projectName}}
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d {{projectName}}']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:

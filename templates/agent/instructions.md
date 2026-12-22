@@ -5,15 +5,16 @@ Turborepo monorepo managed with **{{packageManager}}**.
 ## Structure
 
 {{appsList}}
-- `packages/` — shared monorepo packages.
-
+{{packagesLine}}
 ## Commands
 
 From the monorepo root:
 
-- `{{packageManager}} run dev` — starts every app in development mode.
+{{devCommand}}
 - `{{packageManager}} run build` — builds every app and package.
 - `{{packageManager}} run lint` — runs Oxlint across the monorepo.
+- `{{packageManager}} run test` — runs the unit tests.
+- `{{packageManager}} run check-types` — type-checks every app and package.
 - `{{packageManager}} run format` — formats the code with Oxfmt.
 
 ## Mandatory rules

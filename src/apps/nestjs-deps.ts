@@ -24,6 +24,8 @@ export const TEST_DEPENDENCIES: DependencySet = {
 export const COMMON_DEPENDENCIES: DependencySet = {
   dependencies: latest(
     "@nestjs/config",
+    "@t3-oss/env-core",
+    "zod",
     "nestjs-pino",
     "pino-http",
     "class-validator",
@@ -39,7 +41,7 @@ export const COMMON_DEPENDENCIES: DependencySet = {
 
 export const ORM_DEPENDENCIES: Record<Orm, DependencySet> = {
   drizzle: {
-    dependencies: latest("drizzle-orm"),
+    dependencies: latest("drizzle-orm", "uuid"),
     devDependencies: latest("drizzle-kit"),
   },
   typeorm: {

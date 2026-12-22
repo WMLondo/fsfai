@@ -1,0 +1,4 @@
+/* Theme tokens and the class names used by the components. Import it after `tailwindcss`. */
+@import '{{scope}}/theme/web.css';
+@custom-variant dark (&:where(.dark, .dark *, [data-theme='dark'], [data-theme='dark'] *));
+@source './dist';

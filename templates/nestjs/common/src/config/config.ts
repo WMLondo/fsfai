@@ -1,10 +1,11 @@
-import './load-env.js';
 import { config as defaults } from './envs/default.js';
 import { config as development } from './envs/development.js';
 import { config as production } from './envs/production.js';
 import { config as test } from './envs/test.js';
+import { type Env, env } from './env.js';
+import { validateConfig } from './validate-config.js';
 
-export type Environment = 'development' | 'production' | 'test';
+export type Environment = Env['NODE_ENV'];
 
 type DeepPartial<T> = {
   [K in keyof T]?: T[K] extends ReadonlyArray<unknown>
@@ -18,10 +19,6 @@ export type Config = typeof defaults & { env: Environment };
 export type ConfigOverrides = DeepPartial<typeof defaults>;
 
 const ENVIRONMENTS: Record<Environment, ConfigOverrides> = { development, production, test };
-
-function isEnvironment(value: string): value is Environment {
-  return Object.hasOwn(ENVIRONMENTS, value);
-}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -41,13 +38,11 @@ function deepMerge<T>(base: T, overrides: DeepPartial<T>): T {
 
 let cached: Config | undefined;
 
-/** Configuración de `default.ts` sobrescrita por la del entorno indicado en `NODE_ENV`. */
+/** Configuración de `default.ts` sobrescrita por la del entorno indicado en `NODE_ENV`. Lanza si es inválida. */
 export function loadConfig(): Config {
   if (cached) {
     return cached;
   }
-  const nodeEnv = process.env.NODE_ENV ?? 'development';
-  const env: Environment = isEnvironment(nodeEnv) ? nodeEnv : 'development';
-  cached = { ...deepMerge(defaults, ENVIRONMENTS[env]), env };
+  cached = validateConfig({ ...deepMerge(defaults, ENVIRONMENTS[env.NODE_ENV]), env: env.NODE_ENV });
   return cached;
 }

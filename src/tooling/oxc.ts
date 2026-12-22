@@ -3,9 +3,9 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { log } from "@clack/prompts";
 import { run } from "../run.js";
-import { FRONTEND_FRAMEWORKS } from "../apps/frameworks.js";
+import { BACKEND_FRAMEWORKS, FRONTEND_FRAMEWORKS } from "../apps/frameworks.js";
 import { renderTemplate } from "../templates.js";
-import type { AppSelection, PackageManager } from "../types.js";
+import type { Framework, PackageManager, ProjectOptions } from "../types.js";
 import { readPackageJson, writePackageJson } from "./package-json.js";
 
 const ESLINT_CONFIG_PACKAGE = path.join("packages", "eslint-config");
@@ -19,15 +19,24 @@ const OXC_SCRIPTS: Readonly<Record<string, string>> = {
 type OxlintOverride = { files: ReadonlyArray<string>; rules: Record<string, unknown> };
 type OxlintConfig = { overrides?: Array<OxlintOverride>; [key: string]: unknown };
 
-async function writeOxlintConfig(root: string, apps: ReadonlyArray<AppSelection>): Promise<void> {
-  const frontendFiles = apps
-    .filter((app) => FRONTEND_FRAMEWORKS.includes(app.framework))
+function appGlobs(options: ProjectOptions, frameworks: ReadonlyArray<Framework>): string[] {
+  return options.apps
+    .filter((app) => frameworks.includes(app.framework))
     .map((app) => `apps/${app.name}/**`);
+}
+
+async function writeOxlintConfig(root: string, options: ProjectOptions): Promise<void> {
+  // Una librería UI es toda front: apps y paquetes.
+  const frontendFiles =
+    options.kind === "ui-library" ? ["apps/**", "packages/**"] : appGlobs(options, FRONTEND_FRAMEWORKS);
   const rendered = await renderTemplate("oxc/.oxlintrc.json", {
     frontendFiles: JSON.stringify(frontendFiles),
+    frontendDtsFiles: JSON.stringify(frontendFiles.map((glob) => `${glob}/*.d.ts`)),
+    // Nest necesita las clases inyectadas en runtime (`emitDecoratorMetadata`): `import type` rompe la inyección.
+    backendFiles: JSON.stringify(appGlobs(options, BACKEND_FRAMEWORKS)),
   });
   const config = JSON.parse(rendered) as OxlintConfig;
-  // Sin apps front, el override de estilo front quedaría con `files: []`: se quita.
+  // Sin apps front (o back), sus overrides quedarían con `files: []`: se quitan.
   config.overrides = config.overrides?.filter((override) => override.files.length > 0);
   await writeFile(path.join(root, ".oxlintrc.json"), `${JSON.stringify(config, null, 2)}\n`);
 }
@@ -57,10 +66,10 @@ async function removeTurboLintTask(root: string): Promise<void> {
  * `packages/eslint-config`, actualiza dependencias y scripts, escribe las configs
  * y quita la tarea `lint` de `turbo.json`.
  */
-export async function setupOxc(root: string, apps: ReadonlyArray<AppSelection>): Promise<void> {
+export async function setupOxc(root: string, options: ProjectOptions): Promise<void> {
   await rm(path.join(root, ESLINT_CONFIG_PACKAGE), { recursive: true, force: true });
   await updateRootPackageJson(root);
-  await writeOxlintConfig(root, apps);
+  await writeOxlintConfig(root, options);
   await writeFile(path.join(root, ".oxfmtrc.json"), await renderTemplate("oxc/.oxfmtrc.json"));
   await removeTurboLintTask(root);
   log.step("Configurado Oxlint + Oxfmt en la raíz (eliminados ESLint y Prettier)");

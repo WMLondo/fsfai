@@ -51,9 +51,12 @@ export async function createTurbo(options: ProjectOptions): Promise<void> {
   }
 }
 
-/** Borra las apps y paquetes de ejemplo de create-turbo. */
+/** Instalación del ejemplo: su lockfile fijaría las versiones (viejas) de React de las apps borradas. */
+const TEMPLATE_INSTALL = ["node_modules", "pnpm-lock.yaml", "package-lock.json"];
+
+/** Borra las apps y paquetes de ejemplo de create-turbo, y lo que instaló para ellos. */
 export async function cleanTurboTemplate(root: string): Promise<void> {
-  for (const relative of TEMPLATE_LEFTOVERS) {
+  for (const relative of [...TEMPLATE_LEFTOVERS, ...TEMPLATE_INSTALL]) {
     await rm(path.join(root, relative), { recursive: true, force: true });
   }
   log.step(`Eliminado el ejemplo de create-turbo: ${TEMPLATE_LEFTOVERS.join(", ")}`);

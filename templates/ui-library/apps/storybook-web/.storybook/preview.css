@@ -1,0 +1,8 @@
+@import 'tailwindcss';
+@import '{{scope}}/react/styles.css';
+
+@layer base {
+  body {
+    @apply bg-background text-foreground;
+  }
+}
