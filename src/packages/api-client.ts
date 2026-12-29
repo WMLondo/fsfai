@@ -8,7 +8,8 @@ import { run } from "../run.js";
 import { copyTemplateDir } from "../templates.js";
 import { readPackageJson, writePackageJson } from "../tooling/package-json.js";
 import { setTurboTasks } from "../tooling/turbo.js";
-import type { PackageManager, ProjectOptions } from "../types.js";
+import type { ProjectOptions } from "../types.js";
+import { workspaceScript } from "./workspace-script.js";
 
 const TEMPLATE = "api-client";
 const PACKAGE_NAME = "@repo/api-client";
@@ -17,12 +18,6 @@ const EXPORT_TASK = "openapi:export";
 const GENERATE_SCRIPT = "api:generate";
 const NEXT_CONFIG = "next.config.ts";
 const NEXT_CONFIG_OPENING = /(const\s+nextConfig\s*:\s*NextConfig\s*=\s*\{)/;
-
-// `<pm> run generate` solo en `@repo/api-client`.
-const FILTER_ARGS: Record<PackageManager, string> = {
-  pnpm: `--filter ${PACKAGE_NAME}`,
-  npm: `-w ${PACKAGE_NAME}`,
-};
 
 /** El paquete existe siempre que se elija NestJS, haya o no apps front. */
 export function hasApiClient(options: ProjectOptions): boolean {
@@ -45,11 +40,11 @@ export async function createApiClientPackage(options: ProjectOptions): Promise<v
   const pkg = await readPackageJson(file);
   pkg.scripts = {
     ...pkg.scripts,
-    [GENERATE_SCRIPT]: `turbo run ${EXPORT_TASK} && ${pm} ${FILTER_ARGS[pm]} run generate`,
+    [GENERATE_SCRIPT]: `turbo run ${EXPORT_TASK} && ${workspaceScript(pm, PACKAGE_NAME, "generate").join(" ")}`,
   };
   await writePackageJson(file, pkg);
-  // `turbo run` solo ejecuta tareas declaradas. Escribe fuera de la app: sin caché.
-  await setTurboTasks(root, { [EXPORT_TASK]: { cache: false } });
+  // `turbo run` solo ejecuta tareas declaradas. Escribe fuera de la app: sin caché. La api usa `@repo/shared` compilado.
+  await setTurboTasks(root, { [EXPORT_TASK]: { dependsOn: ["^build"], cache: false } });
 
   log.step(`Creado ${PACKAGE_NAME} en ${PACKAGE_DIR}`);
 }

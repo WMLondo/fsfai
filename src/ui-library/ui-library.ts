@@ -58,10 +58,11 @@ const SYNCED_DEV_DEPENDENCIES: ReadonlyArray<string> = [
 /** Usan React en la web: llevan la misma versión que React Native, que exige una exacta. */
 const WEB_REACT_DIRS = ["packages/react", "apps/storybook-web", "apps/docs"];
 
-/** `pnpm` ejecuta el binario local con `exec`; npm, con `npx`. */
+/** `pnpm` ejecuta el binario local con `exec`; npm, con `npx`; Bun, con `bunx`. */
 const LOCAL_RUNNERS: Record<PackageManager, { cmd: string; args: ReadonlyArray<string> }> = {
   pnpm: { cmd: "pnpm", args: ["exec"] },
   npm: { cmd: "npx", args: [] },
+  bun: { cmd: "bunx", args: [] },
 };
 
 /** Build scripts de las dependencias (solo pnpm): binarios de esbuild (Vite) y sharp (imágenes de Astro). */
@@ -80,6 +81,7 @@ const ROOT_SCRIPTS_REMOVED = ["dev"];
 export function describeUiLibrary({ scope }: UiLibraryProjectOptions): string[] {
   return [
     `packages/theme (${scope}/theme): tokens y temas compartidos`,
+    `packages/shared (${scope}/shared): tipos y utilidades comunes`,
     `packages/react (${scope}/react): Base UI + Tailwind CSS`,
     `packages/react-native (${scope}/react-native): primitivas sin estilo + Uniwind`,
     "apps/docs: Starlight",
@@ -103,7 +105,7 @@ export async function createUiLibrary(options: UiLibraryProjectOptions): Promise
   if (options.packageManager === "pnpm") {
     await allowPnpmBuilds(root, PNPM_ALLOW_BUILDS);
   }
-  log.step(`Creada la librería UI: ${options.scope}/theme, ${options.scope}/react y ${options.scope}/react-native`);
+  log.step(`Creada la librería UI: ${options.scope}/theme, ${options.scope}/shared, ${options.scope}/react y ${options.scope}/react-native`);
 }
 
 /**

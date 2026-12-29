@@ -8,5 +8,5 @@ export * from './components/sheet';
 export * from './components/spinner';
 export * from './components/switch';
 export * from './components/text-field';
-export { cn } from './lib/cn';
+export { cn } from '{{scope}}/shared';
 export { UIProvider, type UIProviderProps } from './provider';

@@ -60,7 +60,7 @@ async function askApps(): Promise<AppSelection[]> {
 
 /** Líneas con lo que contiene el proyecto, para el resumen y el mensaje final. */
 function describeContents(options: ProjectOptions): string[] {
-  return options.kind === "ui-library" ? describeUiLibrary(options) : options.apps.map(describeApp);
+  return options.kind === "ui-library" ? describeUiLibrary(options) : [...options.apps.map(describeApp), "packages/shared (@repo/shared): tipos y utilidades comunes"];
 }
 
 async function askProjectOptions(): Promise<ProjectOptions> {

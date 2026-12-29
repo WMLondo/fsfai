@@ -25,7 +25,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "clsx": "latest",
+    "{{scope}}/shared": "{{workspaceVersion}}",
     "tailwind-merge": "latest",
     "tailwind-variants": "latest"
   },

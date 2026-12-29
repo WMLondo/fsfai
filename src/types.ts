@@ -1,4 +1,4 @@
-export type PackageManager = "pnpm" | "npm";
+export type PackageManager = "pnpm" | "npm" | "bun";
 export type Framework = "nestjs" | "expo" | "nextjs";
 export type AiAgent = "claude" | "other";
 export type ExternalSkillId = "fernando-skills" | "project-charter-ia" | "apple-design";

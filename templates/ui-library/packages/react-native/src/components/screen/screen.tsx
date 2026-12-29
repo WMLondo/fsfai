@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { withUniwind } from 'uniwind';
-import { cn } from '../../lib/cn';
+import { cn } from '{{scope}}/shared';
 
 const StyledSafeAreaView = withUniwind(SafeAreaView);
 

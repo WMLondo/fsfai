@@ -39,6 +39,7 @@ const PATH_ALIASES: Readonly<Record<string, ReadonlyArray<string>>> = {
 const LOCAL_RUNNERS: Record<PackageManager, { cmd: string; args: ReadonlyArray<string> }> = {
   pnpm: { cmd: "pnpm", args: ["exec"] },
   npm: { cmd: "npx", args: [] },
+  bun: { cmd: "bunx", args: [] },
 };
 
 /** Multiselect de paquetes base, justo después del nombre de la app. Todo marcado por defecto. */

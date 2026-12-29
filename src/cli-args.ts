@@ -6,12 +6,13 @@ Uso:
   fsfai                    inicia el asistente interactivo
   npm create @alejandrohn/fsfai
   pnpm create @alejandrohn/fsfai
+  bun create @alejandrohn/fsfai
 
 Opciones:
   -h, --help               muestra esta ayuda
   -v, --version            muestra la versión
 
-Requisitos: Node >= 20 y pnpm o npm instalado.`;
+Requisitos: Node >= 20 y pnpm, npm o Bun (>= 1.5) instalado.`;
 
 /**
  * Procesa `--help` y `--version` antes de mostrar ningún prompt.

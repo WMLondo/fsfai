@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { type ComponentProps, type ReactNode, useMemo } from 'react';
 import { type GestureResponderEvent, Pressable, Text } from 'react-native';
 import { createAnimatedComponent, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { createStrictContext } from '../../lib/create-strict-context';
@@ -38,6 +38,7 @@ export const Button = ({
   ...props
 }: ButtonProps) => {
   const pressed = useSharedValue(0);
+  const context = useMemo(() => ({ variant, size }), [variant, size]);
   const styles = buttonStyles({ variant, size });
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: 1 - pressed.get() * (1 - PRESSED_SCALE) }],
@@ -53,7 +54,7 @@ export const Button = ({
   };
 
   return (
-    <ButtonContext value={{ variant, size }}>
+    <ButtonContext value={context}>
       <AnimatedPressable
         role="button"
         aria-busy={loading}
@@ -65,7 +66,7 @@ export const Button = ({
         onPressOut={handlePressOut}
         {...props}
       >
-        {loading ? <Spinner size={18} colorClassName={styles.spinner()} /> : null}
+        {loading ? <Spinner decorative size={18} colorClassName={styles.spinner()} /> : null}
         {typeof children === 'string' ? <ButtonLabel>{children}</ButtonLabel> : children}
       </AnimatedPressable>
     </ButtonContext>

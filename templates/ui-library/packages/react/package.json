@@ -20,9 +20,9 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "{{scope}}/shared": "{{workspaceVersion}}",
     "@base-ui/react": "latest",
     "{{scope}}/theme": "{{workspaceVersion}}",
-    "clsx": "latest",
     "tailwind-merge": "latest",
     "tailwind-variants": "latest"
   },

@@ -26,10 +26,13 @@ async function bootstrap(): Promise<void> {
   app.useGlobalFilters(new AllExceptionsFilter(app.get(HttpAdapterHost)));
   app.enableCors({ origin: config.auth.trustedOrigins, credentials: true });
 
-  const document = buildOpenApiDocument(app);
-  const httpAdapter = app.getHttpAdapter();
-  httpAdapter.get(OPENAPI_PATH, (_req: unknown, res: unknown) => httpAdapter.reply(res, document, 200));
-  app.use(REFERENCE_PATH, apiReference({ url: OPENAPI_PATH }));
+  // Van directo al adapter HTTP: ningún guard de Nest las protege.
+  if (config.docs.enabled) {
+    const document = buildOpenApiDocument(app);
+    const httpAdapter = app.getHttpAdapter();
+    httpAdapter.get(OPENAPI_PATH, (_req: unknown, res: unknown) => httpAdapter.reply(res, document, 200));
+    app.use(REFERENCE_PATH, apiReference({ url: OPENAPI_PATH }));
+  }
 
   await app.listen(config.port);
 }

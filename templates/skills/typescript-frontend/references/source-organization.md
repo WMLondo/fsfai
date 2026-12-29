@@ -5,6 +5,15 @@
 Keep together the files that change together. A component, its hook, its schema and its tests live in the same module.
 Only move a module to a shared level when two or more modules use it.
 
+| Who uses it | Where it lives |
+| --- | --- |
+| One module | That module |
+| Two or more modules of one app | `src/common/` |
+| Two or more apps or packages | `packages/shared`, imported from `@repo/shared` |
+
+`packages/shared` has types, constants and pure functions, without React, DOM or React Native code. Its relative imports end
+in `.js`, because Node runs it too.
+
 ## Module-based structure
 
 Every app has the same shape. Each app's reference (`web.md`, `mobile.md`) shows its concrete tree.

@@ -10,7 +10,7 @@ App: `{{nestAppPath}}`. Package manager: **{{packageManager}}**.
 ## Tooling
 
 - **ESM**, not CommonJS (`"type": "module"`, `import`/`export` syntax).
-- **Oxlint** instead of ESLint and **Oxfmt** instead of Prettier. Run them from the monorepo root:
+- **{{linter}}** instead of ESLint and **{{formatter}}** instead of Prettier. Run them from the monorepo root:
   `{{packageManager}} run lint` and `{{packageManager}} run format`. Do not add ESLint or Prettier.
 - Always use **{{packageManager}}** to install dependencies (`{{packageManager}} add` / `{{packageManager}} install`), never another package manager.
 
@@ -44,7 +44,7 @@ App: `{{nestAppPath}}`. Package manager: **{{packageManager}}**.
 │   │   ├── middleware/
 │   │   ├── pipes/
 │   │   └── providers/
-│   ├── shared/           # modules shared across features
+│   ├── shared/           # shared across features of this app only
 │   ├── database/
 │   │   └── schemas/      # one subdirectory per PostgreSQL schema
 │   └── <feature>/        # one module per feature
@@ -83,9 +83,17 @@ src/<name>/
   ```
 - **Types**: one per file in `types/` (`UserContext` → `types/user-context.type.ts`).
 - **Functions**: no loose functions inside services, controllers, guards or DTO files. Each goes to
-  `utils/<what-it-does>.ts`, one per file. Generic helpers go to `src/shared/utils/`.
+  `utils/<what-it-does>.ts`, one per file. Generic helpers go to `src/shared/utils/`, or to
+  `packages/shared` if another app uses them too.
 - Inside a `constants/`, `types/` or `utils/` folder, siblings import each other by file
   (`./unsupported-filter.js`); from outside, always through the folder's `index.ts`.
+
+## Shared package (`@repo/shared`)
+
+- Types, constants and pure functions that this app and another one use live in `packages/shared`, never copied in both.
+  Import them from `@repo/shared`. `src/shared/` is only for what several features of this app use.
+- No NestJS, database or Node code there: the front-end apps load it too.
+- After changing it without `dev` running, build it: the app reads its `dist/`.
 
 ## External clients
 
@@ -140,7 +148,8 @@ registered by `ClientsModule` (`src/clients/clients.module.ts`; create it with t
 
 - Input validation with **class-validator** and **class-transformer** (DTOs + `ValidationPipe`).
 - Logging with **nestjs-pino**. Do not use `console.log`.
-- OpenAPI documentation with **Scalar**, served at `/reference`.
+- OpenAPI documentation with **Scalar**, served at `/reference`. No guard protects it: in production it is off unless
+  `API_DOCS_ENABLED=true`.
 
 ## Typed client (`@repo/api-client`)
 
@@ -154,6 +163,6 @@ registered by `ClientsModule` (`src/clients/clients.module.ts`; create it with t
 
 ## Tests
 
-- **Vitest**.
+- **{{testRunner}}**.
 - Unit tests `*.spec.ts` next to the code they test.
 - e2e tests in `test/`.

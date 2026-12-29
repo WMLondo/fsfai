@@ -8,7 +8,7 @@ description: Use ALWAYS when reading, writing or reviewing frontend or mobile co
 Apps: {{frontendAppPaths}}. Package manager: **{{packageManager}}**.
 
 Adapted from mkosir's [TypeScript Style Guide](https://mkosir.github.io/typescript-style-guide/).
-Lint with **Oxlint** and format with **Oxfmt** from the root (`{{packageManager}} run lint`, `{{packageManager}} run format`).
+Lint with **{{linter}}** and format with **{{formatter}}** from the root (`{{packageManager}} run lint`, `{{packageManager}} run format`).
 Do not add ESLint or Prettier.
 
 ## TLDR
@@ -22,7 +22,8 @@ Do not add ESLint or Prettier.
 - Consistent, readable names across the codebase.
 - Named exports only. No `export default` (except route and config files that require it).
 - Organize code in `modules/<Page>/` (`index.tsx` + `components/` + `constants/` + `hooks/` + `schemas/` + `types/`),
-  kebab-case file names. Shared code (2+ modules) lives in `src/common/`.
+  kebab-case file names. Code shared by 2+ modules lives in `src/common/`; code shared by 2+ apps, in
+  `packages/shared` (`@repo/shared`), never copied.
 - Constants in `constants/<name>.constants.ts`, never inline at the top of a component file.
 - One exported type per file in the module's `types/` folder (`types/<name>.type.ts`), never a catch-all `types.ts`.
 {{stackRules}}- `type` instead of `interface` and `Array<T>` instead of `T[]`.

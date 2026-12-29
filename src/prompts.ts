@@ -42,6 +42,7 @@ export async function askPackageManager(): Promise<PackageManager> {
       options: [
         { value: "pnpm", label: "pnpm" },
         { value: "npm", label: "npm" },
+        { value: "bun", label: "Bun", hint: "con su linter, formateador, tests y compilador; 1.5 o posterior" },
       ],
     }),
   );

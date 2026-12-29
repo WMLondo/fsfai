@@ -12,7 +12,9 @@ import {
   hasApiClient,
   linkToFrontApps,
 } from "./packages/api-client.js";
+import { buildSharedPackage, createSharedPackage } from "./packages/shared-package.js";
 import { run } from "./run.js";
+import { setupBun } from "./tooling/bun.js";
 import { formatMonorepo, setupOxc } from "./tooling/oxc.js";
 import { writeRootReadme } from "./tooling/readme.js";
 import { addAppTaskScripts, setupTurboTasks } from "./tooling/turbo.js";
@@ -48,12 +50,15 @@ async function createApps(options: AppsProjectOptions): Promise<void> {
     await createApp(options, app);
   }
   await addAppTaskScripts(projectRoot(options), options);
+  await createSharedPackage(options);
   if (hasApiClient(options)) {
     await createApiClientPackage(options);
     await linkToFrontApps(options);
   }
+  await setupBun(options);
 
   await installDependencies(options);
+  await buildSharedPackage(options);
   // `expo install` necesita el `expo` local que instala el paso anterior.
   for (const app of options.apps) {
     if (app.framework === "expo") {
@@ -74,7 +79,7 @@ export async function createProject(options: ProjectOptions): Promise<void> {
   await createTurbo(options);
   await cleanTurboTemplate(root);
   await setupOxc(root, options);
-  await setupVscode(root);
+  await setupVscode(root, options.packageManager);
   await setupTurboTasks(root);
 
   switch (options.kind) {
@@ -83,6 +88,7 @@ export async function createProject(options: ProjectOptions): Promise<void> {
       break;
     case "ui-library":
       await createUiLibrary(options);
+      await setupBun(options);
       await installDependencies(options);
       await finishUiLibrary(options);
       break;

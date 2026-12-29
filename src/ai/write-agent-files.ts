@@ -5,6 +5,9 @@ import { BACKEND_FRAMEWORKS, FRAMEWORKS, FRONTEND_FRAMEWORKS } from "../apps/fra
 import { ORM_LABELS, ORMS } from "../apps/nestjs.js";
 import { appDir, projectRoot } from "../apps/shared.js";
 import { copyTemplateDir, renderTemplate } from "../templates.js";
+import { hasApiClient } from "../packages/api-client.js";
+import { SHARED_PACKAGE } from "../packages/shared-package.js";
+import { TOOL_LABELS } from "../tooling/tool-labels.js";
 import type {
   AppSelection,
   ExpoAppSelection,
@@ -27,6 +30,7 @@ function buildAppsList(options: ProjectOptions): string {
   if (options.kind === "ui-library") {
     return [
       `- \`packages/theme\` — \`${options.scope}/theme\`: design tokens and themes for both platforms`,
+      `- \`packages/shared\` — \`${options.scope}/shared\`: types and helpers used by both libraries`,
       `- \`packages/react\` — \`${options.scope}/react\`: Base UI + Tailwind CSS`,
       `- \`packages/react-native\` — \`${options.scope}/react-native\`: unstyled primitives + Uniwind`,
       "- `apps/storybook-web`, `apps/storybook-native` — Storybook for each platform",
@@ -38,15 +42,30 @@ function buildAppsList(options: ProjectOptions): string {
     .join("\n");
 }
 
+/** Regla global: lo que usan dos o más proyectos va en `packages/shared`, sin copias. */
+function buildSharedRule(options: ProjectOptions): string {
+  const isLibrary = options.kind === "ui-library";
+  const name = isLibrary ? `${options.scope}/shared` : SHARED_PACKAGE;
+  const content = isLibrary ? "types, constants, helpers" : "types, constants, validation schemas, pure functions";
+  const platform = isLibrary
+    ? "It has no DOM, React Native or Base UI code."
+    : "It runs on the server, in the browser and on mobile: no React, NestJS, Node or DOM APIs, and no secrets.";
+  const apiTypes = hasApiClient(options)
+    ? " The types of API requests and responses come from `@repo/api-client`: do not write them by hand."
+    : "";
+  return `- Everything that two or more apps or packages use (${content}) lives in \`packages/shared\` and is imported from \`${name}\`. Look there before writing one, never copy it from one project to another, and move it there as soon as a second one needs it. What only one uses stays in it. ${platform}${apiTypes}`;
+}
+
 function buildRules(options: ProjectOptions): string {
   if (options.kind === "ui-library") {
     return [
-      "- Whenever you touch code in `packages/` or `apps/`, always use the `ui-library` skill.",
+      buildSharedRule(options),
+      "- Whenever you touch code in `packages/` or `apps/`, always use the `ui-library` and `typescript-frontend` skills.",
       "- A component is done when it has its story in both Storybooks (if it exists on both platforms), its docs page and its export.",
       "- Colors and radii live only in `packages/theme/tokens.json`. Never hard-code them in a component.",
     ].join("\n");
   }
-  const rules: string[] = [];
+  const rules: string[] = [buildSharedRule(options)];
   const backend = appsOf(options, BACKEND_FRAMEWORKS);
   const frontend = appsOf(options, FRONTEND_FRAMEWORKS);
 
@@ -62,7 +81,7 @@ function buildRules(options: ProjectOptions): string {
   }
   if (backend.length > 0) {
     rules.push(
-      `- Never run the API e2e tests (\`${options.packageManager} run test:e2e\`, or \`vitest\` with \`vitest.e2e.config.ts\`): they take too long. Write or update them, then tell the user which e2e files to run themselves. Unit tests (\`${options.packageManager} test\`) are fine.`,
+      `- Never run the API e2e tests (\`${options.packageManager} run test:e2e\`, or any \`*.e2e-spec.ts\` file): they take too long. Write or update them, then tell the user which e2e files to run themselves. Unit tests (\`${options.packageManager} run test\`) are fine.`,
     );
   }
   return rules.join("\n");
@@ -96,8 +115,10 @@ export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
         ? `- \`${options.packageManager} run storybook\` — Storybook for React (\`storybook:ios\` / \`storybook:android\` for native).\n- \`${options.packageManager} run docs\` — documentation site.`
         : `- \`${options.packageManager} run dev\` — starts every app in development mode.`,
     appsList: buildAppsList(options),
-    packagesLine: options.kind === "apps" ? "- `packages/` — shared monorepo packages.\n" : "",
+    packagesLine: options.kind === "apps" ? `- \`packages/shared\` — \`${SHARED_PACKAGE}\`: types, constants and functions used by more than one app.\n${hasApiClient(options) ? "- `packages/api-client` — `@repo/api-client`: typed client generated from the API.\n" : ""}` : "",
     rules: buildRules(options),
+    bunToolchain: options.packageManager === "bun" ? (await renderTemplate("agent/bun.md")).trimEnd() : "",
+    ...TOOL_LABELS[options.packageManager],
     externalSkills: buildExternalSkills(options),
   });
   await writeFile(path.join(root, target.instructionsFile), instructions);
@@ -106,19 +127,26 @@ export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
   const skillsDir = path.join(root, target.skillsDir);
   await writeBackendSkill(options, skillsDir);
   await writeFrontendSkill(options, skillsDir);
-  await writeUiLibrarySkill(options, skillsDir);
+  await writeUiLibrarySkills(options, skillsDir);
   await writeExpoAgentSettings(options);
 }
 
-async function writeUiLibrarySkill(options: ProjectOptions, skillsDir: string): Promise<void> {
+async function writeUiLibrarySkills(options: ProjectOptions, skillsDir: string): Promise<void> {
   if (options.kind !== "ui-library") {
     return;
   }
   await copyTemplateDir("skills/ui-library", path.join(skillsDir, "ui-library"), {
     scope: options.scope,
     packageManager: options.packageManager,
+    ...TOOL_LABELS[options.packageManager],
   });
-  log.step(`Creada la skill ui-library en ${path.relative(projectRoot(options), skillsDir)}`);
+  // Mismo nombre que en los proyectos de apps, con la guía adaptada a una librería (sin páginas, datos ni rutas).
+  await copyTemplateDir("skills/ui-library-frontend", path.join(skillsDir, "typescript-frontend"), {
+    scope: options.scope,
+    packageManager: options.packageManager,
+    ...TOOL_LABELS[options.packageManager],
+  });
+  log.step(`Creadas las skills ui-library y typescript-frontend en ${path.relative(projectRoot(options), skillsDir)}`);
 }
 
 // Plugin oficial de Expo para Claude Code, activado solo dentro de la app Expo.
@@ -145,6 +173,7 @@ async function writeBackendSkill(options: ProjectOptions, skillsDir: string): Pr
   await copyTemplateDir("skills/nestjs-backend", skillDir, {
     nestAppPath: `apps/${nest.name}`,
     packageManager: options.packageManager,
+    ...TOOL_LABELS[options.packageManager],
     orm: nest.orm,
     ormLabel: ORM_LABELS[nest.orm],
   });
@@ -156,7 +185,7 @@ async function writeBackendSkill(options: ProjectOptions, skillsDir: string): Pr
 }
 
 // Comandos para ejecutar un binario local (p. ej. la CLI de shadcn) por gestor.
-const EXEC_COMMANDS: Record<ProjectOptions["packageManager"], string> = { pnpm: "pnpm exec", npm: "npx" };
+const EXEC_COMMANDS: Record<ProjectOptions["packageManager"], string> = { pnpm: "pnpm exec", npm: "npx", bun: "bunx" };
 
 type StackReference = {
   file: string;
@@ -175,8 +204,9 @@ const KEYBOARD_RULE = `- **Every screen with inputs scrolls in \`KeyboardAwareSc
 const LIST_RULE = `- **Every data list renders with \`FlashList\`** (\`@shopify/flash-list\` v2), never \`FlatList\` or \`.map()\` inside a
   \`ScrollView\`. Flatten grouped lists into a discriminated union (\`{ kind: 'section' } | { kind: 'row' }\`, built by a
   pure, tested function) with \`getItemType\`; the screen's header goes in \`ListHeaderComponent\`. v2 positions items
-  absolutely, so \`gap\` in the content container does not space them: pad each item instead. Small fixed menus stay
-  plain views.`;
+  absolutely, so \`gap\` in the content container does not space them: pad each item instead. Pull to refresh uses
+  \`refreshing\` / \`onRefresh\`; the empty state and a failed load go in \`ListEmptyComponent\`. Small fixed menus stay plain
+  views.`;
 
 /** Referencias por app (web, mobile y su estilo) según las apps y paquetes elegidos. */
 function stackReferences(web: NextAppSelection | undefined, mobile: ExpoAppSelection | undefined): StackReference[] {
@@ -222,6 +252,7 @@ async function writeFrontendSkill(options: ProjectOptions, skillsDir: string): P
   await copyTemplateDir("skills/typescript-frontend", skillDir, {
     frontendAppPaths: appPaths(frontend),
     packageManager: options.packageManager,
+    ...TOOL_LABELS[options.packageManager],
     execCommand: EXEC_COMMANDS[options.packageManager],
     webAppPath: web ? `apps/${web.name}` : "",
     mobileAppPath: mobile ? `apps/${mobile.name}` : "",

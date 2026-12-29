@@ -14,9 +14,12 @@ const commaList = z
       .filter((item) => item.length > 0),
   );
 
+// `z.coerce.boolean()` convierte "false" en `true`.
+const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
+
 /**
  * Variables de entorno de la api, validadas y tipadas al arrancar. Solo `src/config/` lee `process.env`.
- * Para booleanos usa `z.enum(['true', 'false'])` con `transform`: `z.coerce.boolean()` convierte "false" en `true`.
+ * Para booleanos usa `booleanString`.
  */
 export const env = createEnv({
   server: {
@@ -27,6 +30,8 @@ export const env = createEnv({
     BETTER_AUTH_SECRET: z.string().default(''),
     BETTER_AUTH_URL: z.url().default('http://localhost:3001'),
     TRUSTED_ORIGINS: commaList,
+    // `/openapi.json` y `/reference`. Sin valor: apagados en production, encendidos en el resto.
+    API_DOCS_ENABLED: booleanString.optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

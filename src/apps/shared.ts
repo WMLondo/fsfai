@@ -11,6 +11,7 @@ import { FRAMEWORKS } from "./frameworks.js";
 export const WORKSPACE_VERSION: Record<PackageManager, string> = {
   pnpm: "workspace:*",
   npm: "*",
+  bun: "workspace:*",
 };
 
 /** Ruta absoluta de la raíz del monorepo (creado en el directorio actual). */

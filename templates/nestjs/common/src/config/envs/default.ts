@@ -3,6 +3,9 @@ import { env } from '../env.js';
 /** Valores comunes a todos los entornos. Cada entorno sobrescribe lo que necesite. */
 export const config = {
   port: env.PORT,
+  docs: {
+    enabled: env.API_DOCS_ENABLED ?? true,
+  },
   database: {
     url: env.DATABASE_URL,
   },
