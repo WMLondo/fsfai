@@ -1,4 +1,5 @@
-import type { NextPackage } from "../types.js";
+import type { NextPackage, PixyUiMode } from "../types.js";
+import { describePixyUi } from "./pixy-ui.js";
 
 /**
  * Paquetes base elegibles de la app Next.js. Única fuente de la lista de paquetes npm
@@ -17,7 +18,7 @@ export const NEXT_PACKAGES: Record<NextPackage, { label: string; install: Readon
   cn: { label: "cn (clsx + tailwind-merge)", install: ["clsx", "tailwind-merge"] },
 };
 
-/** Orden en que se muestran las opciones del multiselect. */
+/** Orden de los paquetes. shadcn/ui no sale en el multiselect: se elige como librería de UI. */
 export const NEXT_PACKAGE_ORDER: ReadonlyArray<NextPackage> = [
   "better-auth",
   "react-hook-form",
@@ -60,7 +61,10 @@ export function resolveNextPackages(packages: ReadonlyArray<NextPackage>): Resol
 }
 
 /** Resumen para el usuario. Con shadcn, `cn` y Lucide se muestran como incluidos en shadcn/ui. */
-export function describeNextPackages(packages: ReadonlyArray<NextPackage>): string {
+export function describeNextPackages(packages: ReadonlyArray<NextPackage>, pixyUi?: PixyUiMode): string {
+  if (pixyUi) {
+    return [describePixyUi(pixyUi), ...packages.map((pkg) => NEXT_PACKAGES[pkg].label)].join(", ");
+  }
   if (packages.length === 0) {
     return "sin paquetes base";
   }

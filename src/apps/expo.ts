@@ -1,18 +1,19 @@
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { log, multiselect } from "@clack/prompts";
+import { log, multiselect, select } from "@clack/prompts";
 import { exitOnCancel } from "../prompts.js";
 import { run } from "../run.js";
 import { renderTemplate, type TemplateVars } from "../templates.js";
 import { stripEslintPrettier } from "../tooling/strip-eslint.js";
-import type { ExpoAppSelection, ExpoPackage, PackageManager, ProjectOptions } from "../types.js";
+import type { ExpoAppSelection, ExpoPackage, PackageManager, PixyUiMode, ProjectOptions } from "../types.js";
 import {
   EXPO_PACKAGE_ORDER,
   EXPO_PACKAGES,
   expoInstallList,
   resolveExpoPackages,
 } from "./expo-packages.js";
+import { askPixyUiMode, describePixyUi, PIXY_UI_LABEL } from "./pixy-ui.js";
 import { appDir, ensureGitignored, projectRoot, removeNestedGit, runFrameworkCli } from "./shared.js";
 
 const RESET_SCRIPT = path.join("scripts", "reset-project.js");
@@ -42,27 +43,47 @@ const LOCAL_RUNNERS: Record<PackageManager, { cmd: string; args: ReadonlyArray<s
   bun: { cmd: "bunx", args: [] },
 };
 
-/** Multiselect de paquetes base, justo después del nombre de la app. Todo marcado por defecto. */
-export async function askExpoPackages(appName: string): Promise<{ packages: ReadonlyArray<ExpoPackage> }> {
+type ExpoUi = "heroui-native" | "pixy-ui" | "none";
+
+/** Librería de UI y multiselect de paquetes base, justo después del nombre de la app. */
+export async function askExpoPackages(
+  appName: string,
+): Promise<Pick<ExpoAppSelection, "packages" | "pixyUi">> {
+  const ui = exitOnCancel(
+    await select<ExpoUi>({
+      message: `Librería de UI para ${appName}`,
+      initialValue: "heroui-native",
+      options: [
+        { value: "heroui-native", label: EXPO_PACKAGES["heroui-native"].label },
+        { value: "pixy-ui", label: PIXY_UI_LABEL, hint: "privada: necesita una cuenta y una development build" },
+        { value: "none", label: "Ninguna" },
+      ],
+    }),
+  );
+  const pixyUi = ui === "pixy-ui" ? await askPixyUiMode(appName) : undefined;
+  const choices = EXPO_PACKAGE_ORDER.filter((pkg) => pkg !== "heroui-native");
   const selected = exitOnCancel(
     await multiselect<ExpoPackage>({
       message: `Paquetes para ${appName}`,
       required: false,
-      initialValues: [...EXPO_PACKAGE_ORDER],
-      options: EXPO_PACKAGE_ORDER.map((pkg) => ({ value: pkg, label: EXPO_PACKAGES[pkg].label })),
+      initialValues: choices,
+      options: choices.map((pkg) => ({ value: pkg, label: EXPO_PACKAGES[pkg].label })),
     }),
   );
-  const { packages, added } = resolveExpoPackages(selected);
+  const { packages, added } = resolveExpoPackages(
+    ui === "heroui-native" ? [ui, ...selected] : selected,
+    pixyUi !== undefined,
+  );
   if (added.includes("uniwind")) {
-    log.info("HeroUI Native necesita Uniwind para los estilos: se añade Uniwind.");
+    const label = pixyUi ? PIXY_UI_LABEL : EXPO_PACKAGES["heroui-native"].label;
+    log.info(`${label} necesita Uniwind para los estilos: se añade Uniwind.`);
   }
-  return { packages };
+  return { packages, pixyUi };
 }
 
-export function describeExpoPackages(packages: ReadonlyArray<ExpoPackage>): string {
-  return packages.length === 0
-    ? "sin paquetes base"
-    : packages.map((pkg) => EXPO_PACKAGES[pkg].label).join(", ");
+export function describeExpoPackages(packages: ReadonlyArray<ExpoPackage>, pixyUi?: PixyUiMode): string {
+  const labels = [...(pixyUi ? [describePixyUi(pixyUi)] : []), ...packages.map((pkg) => EXPO_PACKAGES[pkg].label)];
+  return labels.length === 0 ? "sin paquetes base" : labels.join(", ");
 }
 
 export async function createExpoApp(options: ProjectOptions, app: ExpoAppSelection): Promise<void> {
@@ -85,7 +106,7 @@ export async function configureExpoApp(options: ProjectOptions, app: ExpoAppSele
 
   await configureBase(dir, app);
   if (has("uniwind")) {
-    await configureUniwind(dir, has("heroui-native"));
+    await configureUniwind(dir, app);
   }
   if (has("heroui-native")) {
     await writeTemplate(
@@ -97,7 +118,7 @@ export async function configureExpoApp(options: ProjectOptions, app: ExpoAppSele
   if (has("keyboard-controller")) {
     await configureKeyboardController(dir, has("uniwind"));
   }
-  await writeRootLayout(dir, app.packages);
+  await writeRootLayout(dir, app);
   if (has("tanstack-query")) {
     await writeTemplate(dir, "query-client.ts", path.join(SRC_DIR, "common", "lib", "query-client.ts"));
   }
@@ -107,7 +128,7 @@ export async function configureExpoApp(options: ProjectOptions, app: ExpoAppSele
 
   await writeTypeReferences(dir, has("uniwind"));
 
-  log.step(`Configurada la app Expo en apps/${app.name} (${describeExpoPackages(app.packages)})`);
+  log.step(`Configurada la app Expo en apps/${app.name} (${describeExpoPackages(app.packages, app.pixyUi)})`);
 }
 
 /**
@@ -279,10 +300,13 @@ async function configureBase(dir: string, app: ExpoAppSelection): Promise<void> 
 
 // --- Uniwind -----------------------------------------------------------------
 
-async function configureUniwind(dir: string, withHeroUi: boolean): Promise<void> {
-  await writeTemplate(dir, "metro.config.js", "metro.config.js");
+async function configureUniwind(dir: string, app: ExpoAppSelection): Promise<void> {
+  // Con pixy-ui lo escribe `pixy-ui init`, que registra también sus temas; uno con Uniwind ya puesto no lo toca.
+  if (!app.pixyUi) {
+    await writeTemplate(dir, "metro.config.js", "metro.config.js");
+  }
   await writeTemplate(dir, "global.css", GLOBAL_CSS, {
-    heroUiStyles: withHeroUi ? '\n@import "heroui-native/styles";' : "",
+    heroUiStyles: app.packages.includes("heroui-native") ? '\n@import "heroui-native/styles";' : "",
   });
 }
 
@@ -317,7 +341,7 @@ function wrapJsx(wrappers: ReadonlyArray<Wrapper>, inner: string, depth: number)
 }
 
 /** `_layout.tsx` con los providers de los paquetes elegidos. */
-async function writeRootLayout(dir: string, packages: ReadonlyArray<ExpoPackage>): Promise<void> {
+async function writeRootLayout(dir: string, { packages, pixyUi }: ExpoAppSelection): Promise<void> {
   const routes = routesDir(dir);
   const imports: Array<string> = [];
   const wrappers: Array<Wrapper> = [];
@@ -338,7 +362,8 @@ async function writeRootLayout(dir: string, packages: ReadonlyArray<ExpoPackage>
       { open: "<HeroUINativeProvider config={HERO_UI_CONFIG}>", close: "</HeroUINativeProvider>" },
     );
   }
-  if (packages.includes("keyboard-controller")) {
+  // El `UIProvider` que añade `pixy-ui init` ya incluye `KeyboardProvider`.
+  if (packages.includes("keyboard-controller") && !pixyUi) {
     imports.push('import { KeyboardProvider } from "react-native-keyboard-controller";');
     wrappers.push({ open: "<KeyboardProvider>", close: "</KeyboardProvider>" });
   }

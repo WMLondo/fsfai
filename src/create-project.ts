@@ -4,6 +4,7 @@ import { writeAgentFiles } from "./ai/write-agent-files.js";
 import { createExpoApp, installExpoPackages } from "./apps/expo.js";
 import { createNestApp } from "./apps/nestjs.js";
 import { createNextApp, installNextPackages } from "./apps/nextjs.js";
+import { installPixyUi } from "./apps/pixy-ui.js";
 import { projectRoot } from "./apps/shared.js";
 import { cleanTurboTemplate, createTurbo } from "./create-turbo.js";
 import {
@@ -67,6 +68,7 @@ async function createApps(options: AppsProjectOptions): Promise<void> {
       await installNextPackages(options, app);
     }
   }
+  await installPixyUi(options);
   // Una sola vez, con todo instalado; un fallo solo avisa (SPEC 07).
   if (hasApiClient(options)) {
     await generateApiClient(options);

@@ -4,6 +4,7 @@ import path from "node:path";
 import { log } from "@clack/prompts";
 import { run } from "../run.js";
 import { BACKEND_FRAMEWORKS, FRONTEND_FRAMEWORKS } from "../apps/frameworks.js";
+import { pixyUiIgnorePatterns } from "../apps/pixy-ui.js";
 import { renderTemplate } from "../templates.js";
 import type { Framework, PackageManager, ProjectOptions } from "../types.js";
 import { readPackageJson, writePackageJson } from "./package-json.js";
@@ -17,7 +18,7 @@ const OXC_SCRIPTS: Readonly<Record<string, string>> = {
 };
 
 type OxlintOverride = { files: ReadonlyArray<string>; rules: Record<string, unknown> };
-type OxlintConfig = { overrides?: Array<OxlintOverride>; [key: string]: unknown };
+type OxlintConfig = { overrides?: Array<OxlintOverride>; ignorePatterns?: Array<string>; [key: string]: unknown };
 
 function appGlobs(options: ProjectOptions, frameworks: ReadonlyArray<Framework>): string[] {
   return options.apps
@@ -38,7 +39,14 @@ async function writeOxlintConfig(root: string, options: ProjectOptions): Promise
   const config = JSON.parse(rendered) as OxlintConfig;
   // Sin apps front (o back), sus overrides quedarían con `files: []`: se quitan.
   config.overrides = config.overrides?.filter((override) => override.files.length > 0);
+  config.ignorePatterns = [...(config.ignorePatterns ?? []), ...pixyUiIgnorePatterns(options)];
   await writeFile(path.join(root, ".oxlintrc.json"), `${JSON.stringify(config, null, 2)}\n`);
+}
+
+async function writeOxfmtConfig(root: string, options: ProjectOptions): Promise<void> {
+  const config = JSON.parse(await renderTemplate("oxc/.oxfmtrc.json")) as { ignorePatterns?: Array<string> };
+  config.ignorePatterns = [...(config.ignorePatterns ?? []), ...pixyUiIgnorePatterns(options)];
+  await writeFile(path.join(root, ".oxfmtrc.json"), `${JSON.stringify(config, null, 2)}\n`);
 }
 
 async function updateRootPackageJson(root: string): Promise<void> {
@@ -70,7 +78,7 @@ export async function setupOxc(root: string, options: ProjectOptions): Promise<v
   await rm(path.join(root, ESLINT_CONFIG_PACKAGE), { recursive: true, force: true });
   await updateRootPackageJson(root);
   await writeOxlintConfig(root, options);
-  await writeFile(path.join(root, ".oxfmtrc.json"), await renderTemplate("oxc/.oxfmtrc.json"));
+  await writeOxfmtConfig(root, options);
   await removeTurboLintTask(root);
   log.step("Configurado Oxlint + Oxfmt en la raíz (eliminados ESLint y Prettier)");
 }

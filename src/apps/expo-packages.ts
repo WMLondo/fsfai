@@ -47,7 +47,7 @@ export const EXPO_PACKAGES: Record<ExpoPackage, { label: string; install: Readon
   "flash-list": { label: "FlashList", install: ["@shopify/flash-list"] },
 };
 
-/** Orden en que se muestran las opciones del multiselect. */
+/** Orden de los paquetes. HeroUI Native no sale en el multiselect: se elige como librería de UI. */
 export const EXPO_PACKAGE_ORDER: ReadonlyArray<ExpoPackage> = [
   "heroui-native",
   "uniwind",
@@ -69,10 +69,10 @@ export type ResolvedExpoPackages = {
   added: ReadonlyArray<ExpoPackage>;
 };
 
-/** Aplica las dependencias implícitas entre opciones: HeroUI Native necesita Uniwind. */
-export function resolveExpoPackages(selected: ReadonlyArray<ExpoPackage>): ResolvedExpoPackages {
+/** Aplica las dependencias implícitas entre opciones: HeroUI Native y pixy-ui necesitan Uniwind. */
+export function resolveExpoPackages(selected: ReadonlyArray<ExpoPackage>, withPixyUi: boolean): ResolvedExpoPackages {
   const added: Array<ExpoPackage> = [];
-  if (selected.includes("heroui-native") && !selected.includes("uniwind")) {
+  if ((withPixyUi || selected.includes("heroui-native")) && !selected.includes("uniwind")) {
     added.push("uniwind");
   }
   const all = new Set([...selected, ...added]);

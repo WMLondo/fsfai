@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { log, multiselect } from "@clack/prompts";
+import { log, multiselect, select } from "@clack/prompts";
 import { RUNNERS } from "../create-turbo.js";
 import { exitOnCancel } from "../prompts.js";
 import { run } from "../run.js";
@@ -15,6 +15,7 @@ import {
   NEXT_PACKAGES,
   resolveNextPackages,
 } from "./next-packages.js";
+import { askPixyUiMode, PIXY_UI_LABEL } from "./pixy-ui.js";
 import { appDir, ensureGitignored, projectRoot, removeNestedGit, runFrameworkCli } from "./shared.js";
 
 const TEMPLATES = "nextjs";
@@ -39,17 +40,35 @@ const SHADCN_TOASTER = "@/components/ui/sonner";
 
 type ToasterSource = typeof SHADCN_TOASTER | "sonner";
 
-/** Multiselect de paquetes base, justo después del nombre de la app. Todo marcado por defecto. */
-export async function askNextPackages(appName: string): Promise<{ packages: ReadonlyArray<NextPackage> }> {
+type NextUi = "shadcn" | "pixy-ui" | "none";
+
+/** Librería de UI y multiselect de paquetes base, justo después del nombre de la app. */
+export async function askNextPackages(
+  appName: string,
+): Promise<Pick<NextAppSelection, "packages" | "pixyUi">> {
+  const ui = exitOnCancel(
+    await select<NextUi>({
+      message: `Librería de UI para ${appName}`,
+      initialValue: "shadcn",
+      options: [
+        { value: "shadcn", label: NEXT_PACKAGES.shadcn.label },
+        { value: "pixy-ui", label: PIXY_UI_LABEL, hint: "privada: necesita una cuenta" },
+        { value: "none", label: "Ninguna" },
+      ],
+    }),
+  );
+  const pixyUi = ui === "pixy-ui" ? await askPixyUiMode(appName) : undefined;
+  const choices = NEXT_PACKAGE_ORDER.filter((pkg) => pkg !== "shadcn");
   const selected = exitOnCancel(
     await multiselect<NextPackage>({
       message: `Paquetes para ${appName}`,
       required: false,
-      initialValues: [...NEXT_PACKAGE_ORDER],
-      options: NEXT_PACKAGE_ORDER.map((pkg) => ({ value: pkg, label: NEXT_PACKAGES[pkg].label })),
+      initialValues: choices,
+      options: choices.map((pkg) => ({ value: pkg, label: NEXT_PACKAGES[pkg].label })),
     }),
   );
-  return { packages: NEXT_PACKAGE_ORDER.filter((pkg) => selected.includes(pkg)) };
+  const packages = NEXT_PACKAGE_ORDER.filter((pkg) => (pkg === "shadcn" ? ui === "shadcn" : selected.includes(pkg)));
+  return { packages, pixyUi };
 }
 
 export async function createNextApp(options: ProjectOptions, app: NextAppSelection): Promise<void> {
@@ -88,11 +107,15 @@ export async function configureNextApp(options: ProjectOptions, app: NextAppSele
     await writeTemplate(dir, "cn.ts", path.join(COMMON_LIB, "cn.ts"));
   }
   await writeRootLayout(dir, app, has("shadcn") ? SHADCN_TOASTER : "sonner");
+  if (app.pixyUi) {
+    // Los colores y fuentes de create-next-app usan los mismos nombres que los tokens de pixy-ui y los taparían.
+    await writeFile(path.join(dir, APP_DIR, "globals.css"), '@import "tailwindcss";\n');
+  }
   if (has("better-auth")) {
     await configureBetterAuth(options, dir);
   }
 
-  log.step(`Configurada la app Next.js en apps/${app.name} (${describeNextPackages(app.packages)})`);
+  log.step(`Configurada la app Next.js en apps/${app.name} (${describeNextPackages(app.packages, app.pixyUi)})`);
 }
 
 /**
@@ -244,7 +267,8 @@ async function removeNestedPnpmWorkspace(options: ProjectOptions, dir: string): 
 
 /**
  * `src/app/layout.tsx`: parte del layout de create-next-app (fuentes y metadata) y solo
- * envuelve `children` en `NuqsAdapter` y añade `<Toaster />` según lo elegido.
+ * envuelve `children` en `NuqsAdapter` y añade `<Toaster />` según lo elegido. Con pixy-ui va sin
+ * las fuentes Geist: `pixy-ui init` añade Inter.
  */
 async function writeRootLayout(
   dir: string,
@@ -266,7 +290,7 @@ async function writeRootLayout(
     lines.push(`${indent}<Toaster />`);
   }
 
-  await writeTemplate(dir, "layout.tsx", path.join(APP_DIR, "layout.tsx"), {
+  await writeTemplate(dir, app.pixyUi ? "layout.pixy-ui.tsx" : "layout.tsx", path.join(APP_DIR, "layout.tsx"), {
     appName: app.name,
     imports: imports.map((line) => `${line}\n`).join(""),
     content: lines.join("\n"),

@@ -2,6 +2,8 @@ export type PackageManager = "pnpm" | "npm" | "bun";
 export type Framework = "nestjs" | "expo" | "nextjs";
 export type AiAgent = "claude" | "other";
 export type ExternalSkillId = "fernando-skills" | "project-charter-ia" | "apple-design";
+/** Cómo se usa pixy-ui: `copy`, el código de cada componente en la app; `package`, los paquetes compilados. */
+export type PixyUiMode = "copy" | "package";
 export type ProjectKind = "apps" | "ui-library";
 export type Orm = "drizzle" | "typeorm";
 export type ExpoPackage =
@@ -24,11 +26,11 @@ export type NextPackage =
   | "sonner"
   | "cn";
 
-// `name`: nombre validado; carpeta apps/<name>.
+// `name`: nombre validado; carpeta apps/<name>. `pixyUi`: solo si se eligió pixy-ui como librería de UI.
 export type AppSelection =
   | { framework: "nestjs"; name: string; orm: Orm }
-  | { framework: "expo"; name: string; packages: ReadonlyArray<ExpoPackage> }
-  | { framework: "nextjs"; name: string; packages: ReadonlyArray<NextPackage> };
+  | { framework: "expo"; name: string; packages: ReadonlyArray<ExpoPackage>; pixyUi?: PixyUiMode }
+  | { framework: "nextjs"; name: string; packages: ReadonlyArray<NextPackage>; pixyUi?: PixyUiMode };
 
 export type NestAppSelection = Extract<AppSelection, { framework: "nestjs" }>;
 export type ExpoAppSelection = Extract<AppSelection, { framework: "expo" }>;

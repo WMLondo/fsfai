@@ -6,6 +6,7 @@ import { FRAMEWORKS } from "./apps/frameworks.js";
 import { askNestOptions, ORM_LABELS } from "./apps/nestjs.js";
 import { describeNextPackages } from "./apps/next-packages.js";
 import { askNextPackages } from "./apps/nextjs.js";
+import { ensurePixyUiSession, pendingPixyUiCommands } from "./apps/pixy-ui.js";
 import { handleCliArgs } from "./cli-args.js";
 import { createProject } from "./create-project.js";
 import {
@@ -39,9 +40,9 @@ function describeApp(app: AppSelection): string {
     case "nestjs":
       return `${base} (PostgreSQL + ${ORM_LABELS[app.orm]})`;
     case "expo":
-      return `${base} (${describeExpoPackages(app.packages)})`;
+      return `${base} (${describeExpoPackages(app.packages, app.pixyUi)})`;
     case "nextjs":
-      return `${base} (${describeNextPackages(app.packages)})`;
+      return `${base} (${describeNextPackages(app.packages, app.pixyUi)})`;
   }
 }
 
@@ -102,12 +103,13 @@ async function main(): Promise<void> {
     ].join("\n"),
   );
 
+  await ensurePixyUiSession(options);
   await createProject(options);
 
   const pm = options.packageManager;
   const next = options.kind === "ui-library" ? [`${pm} run storybook`, `${pm} run docs`] : [`${pm} run dev`];
   outro(
-    `Proyecto creado:\n\n${contents.join("\n")}\n\nPróximos pasos:\n\n${[`cd ${options.name}`, ...next].map((line) => `   ${line}`).join("\n")}`,
+    `Proyecto creado:\n\n${contents.join("\n")}\n\nPróximos pasos:\n\n${[`cd ${options.name}`, ...pendingPixyUiCommands(options), ...next].map((line) => `   ${line}`).join("\n")}`,
   );
 }
 
