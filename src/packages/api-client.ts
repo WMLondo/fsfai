@@ -13,7 +13,7 @@ import { workspaceScript } from "./workspace-script.js";
 
 const TEMPLATE = "api-client";
 const PACKAGE_NAME = "@repo/api-client";
-const PACKAGE_DIR = path.join("packages", "api-client");
+export const API_CLIENT_DIR = path.join("packages", "api-client");
 const EXPORT_TASK = "openapi:export";
 const GENERATE_SCRIPT = "api:generate";
 const NEXT_CONFIG = "next.config.ts";
@@ -31,7 +31,7 @@ export function hasApiClient(options: ProjectOptions): boolean {
 export async function createApiClientPackage(options: ProjectOptions): Promise<void> {
   const root = projectRoot(options);
   const pm = options.packageManager;
-  await copyTemplateDir(TEMPLATE, path.join(root, PACKAGE_DIR), {
+  await copyTemplateDir(TEMPLATE, path.join(root, API_CLIENT_DIR), {
     workspaceVersion: WORKSPACE_VERSION[pm],
     packageManager: pm,
   });
@@ -46,7 +46,7 @@ export async function createApiClientPackage(options: ProjectOptions): Promise<v
   // `turbo run` solo ejecuta tareas declaradas. Escribe fuera de la app: sin caché. La api usa `@repo/shared` compilado.
   await setTurboTasks(root, { [EXPORT_TASK]: { dependsOn: ["^build"], cache: false } });
 
-  log.step(`Creado ${PACKAGE_NAME} en ${PACKAGE_DIR}`);
+  log.step(`Creado ${PACKAGE_NAME} en ${API_CLIENT_DIR}`);
 }
 
 /** Añade `@repo/api-client` a las apps front y, en Next.js, a `transpilePackages`. */

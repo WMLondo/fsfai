@@ -42,7 +42,7 @@ export function describePixyUi(mode: PixyUiMode): string {
 }
 
 export function pixyUiApps(options: ProjectOptions): PixyUiApp[] {
-  return options.apps.filter((app): app is PixyUiApp => app.framework !== "nestjs" && app.pixyUi !== undefined);
+  return options.apps.filter((app): app is PixyUiApp => "pixyUi" in app && app.pixyUi !== undefined);
 }
 
 function pixyUiCommand(options: ProjectOptions, args: ReadonlyArray<string>): { cmd: string; args: string[] } {

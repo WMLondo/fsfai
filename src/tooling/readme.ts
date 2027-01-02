@@ -3,6 +3,7 @@ import path from "node:path";
 import { FRAMEWORKS } from "../apps/frameworks.js";
 import { projectRoot } from "../apps/shared.js";
 import { TOOL_LABELS, type ToolLabels } from "./tool-labels.js";
+import { swiftUiScripts } from "../apps/swiftui.js";
 import { hasApiClient } from "../packages/api-client.js";
 import { SHARED_PACKAGE, sharedBuildCommand } from "../packages/shared-package.js";
 import type { AppsProjectOptions, ProjectOptions, UiLibraryProjectOptions } from "../types.js";
@@ -42,6 +43,12 @@ function appsContent(options: AppsProjectOptions): ReadmeContent {
   if (hasApiClient(options)) {
     structure.push("- `packages/api-client`: typed client generated from the API");
     commands.push(["api:generate", "Regenerates the typed API client."]);
+  }
+  for (const app of options.apps) {
+    if (app.framework === "swiftui") {
+      const [open, build] = Object.keys(swiftUiScripts(app));
+      commands.push([open, "Opens the SwiftUI app in Xcode."], [build, "Builds the SwiftUI app for the simulator (needs Xcode)."]);
+    }
   }
   start.push(`${pm} run dev`);
   return { structure, start, commands };

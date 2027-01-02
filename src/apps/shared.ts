@@ -14,9 +14,9 @@ export const WORKSPACE_VERSION: Record<PackageManager, string> = {
   bun: "workspace:*",
 };
 
-/** Ruta absoluta de la raíz del monorepo (creado en el directorio actual). */
+/** Ruta absoluta de la raíz del monorepo. */
 export function projectRoot(options: ProjectOptions): string {
-  return path.resolve(process.cwd(), options.name);
+  return options.root;
 }
 
 /** Ruta absoluta de `apps/<app>` dentro del monorepo. */

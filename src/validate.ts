@@ -76,3 +76,37 @@ export function validateScope(value: string | undefined): string | undefined {
   }
   return validatePackageName(scope.slice(1), "El scope");
 }
+
+/** Módulos del sistema: un target con el mismo nombre los taparía y la app no compilaría. */
+const RESERVED_MODULES = ["Swift", "SwiftUI", "SwiftData", "Foundation", "Observation", "UIKit", "Combine"];
+
+/** Nombre del target de Xcode, que también es el módulo y el prefijo de un tipo de Swift. */
+export function validateProductName(value: string | undefined): string | undefined {
+  const name = (value ?? "").trim();
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(name)) {
+    return "Empieza por mayúscula y usa solo letras sin acentos y números: por ejemplo, MiApp.";
+  }
+  if (RESERVED_MODULES.includes(name)) {
+    return `"${name}" es un módulo del sistema. Elige otro nombre.`;
+  }
+  return undefined;
+}
+
+export function validateBundleId(value: string | undefined): string | undefined {
+  return /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test((value ?? "").trim())
+    ? undefined
+    : "Usa letras, números y guiones separados por puntos: por ejemplo, com.acme.MiApp.";
+}
+
+/** Como `validateAppName`, y además `apps/<nombre>` no existe todavía en el repositorio. */
+export function validateNewAppName(
+  value: string | undefined,
+  root: string,
+  otherNames: ReadonlyArray<string>,
+): string | undefined {
+  const name = (value ?? "").trim();
+  return (
+    validateAppName(value, otherNames) ??
+    (existsSync(path.join(root, "apps", name)) ? `Ya existe la carpeta apps/${name}.` : undefined)
+  );
+}

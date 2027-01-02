@@ -2,7 +2,7 @@
 
 Interactive CLI that generates a ready-to-use [Turborepo](https://turborepo.com) monorepo already configured, with Oxc tooling and AI agent instructions. It creates two kinds of project:
 
-- **Apps:** NestJS, Expo and/or Next.js, with a typed API client.
+- **Apps:** NestJS, Expo, Next.js and/or SwiftUI, with a typed API client.
 - **UI library:** React and React Native components with shared theming, Storybook and a documentation site.
 
 Every dependency is installed at its latest version when you create the project.
@@ -41,6 +41,20 @@ Requirements:
 
 > The wizard prompts are in Spanish.
 
+## Add a project to an existing repository
+
+From anywhere inside the monorepo:
+
+```sh
+fsfai add                  # asks for everything
+fsfai add swiftui          # nestjs, expo, nextjs or swiftui
+fsfai add swiftui ios      # with its folder name under apps/
+```
+
+It creates the app, connects it to the shared packages and updates `fsfai.json`, the agent instructions, the skills, the README and the Oxc config. Only the lines that the new app needs are added: your own edits stay. Each repository can have one app of each type.
+
+`fsfai.json` is the project configuration: package manager, agent, script language, skills and apps with their options. Commit it. Repositories created before it existed also work: the CLI works it out from their files and creates it. UI library projects are not supported.
+
 ## What it generates
 
 ### Prompt flow
@@ -54,7 +68,8 @@ All questions are asked before anything is created:
 5. Apps: which ones to create (any combination) and, for each, its folder name under `apps/` and its options (see below).
    UI library: the npm scope of its packages (`@acme`).
 6. Which AI agent you use: Claude Code (`CLAUDE.md`) or other (`AGENTS.md`).
-7. External skills to install for the agent.
+7. Language the agent must use for scripts: Rust (default) or Python.
+8. External skills to install for the agent.
 
 A summary is shown, then the project is created.
 
@@ -65,6 +80,7 @@ A summary is shown, then the project is created.
 | **NestJS** | `apps/api` | ESM backend on PostgreSQL with **Drizzle** or **TypeORM** (you choose), Better Auth, nestjs-pino, class-validator, Scalar API docs at `/reference` (off in production by default), Vitest, and tables split by schema. |
 | **Expo** | `apps/mobile` | A UI library: HeroUI Native (with its mandatory and optional peers), [pixy-ui](#pixy-ui) or none. Packages installed with `expo install` (SDK-compatible versions): Uniwind, Keyboard Controller, Better Auth client, Expo Vector Icons, React Hook Form, TanStack Query, Zod, FlashList. With HeroUI Native, providers are wired up: `GestureHandlerRootView` (outermost) → `HeroUINativeProvider` → `KeyboardProvider` → `QueryClientProvider`, and `global.css` gets the HeroUI Native `@source` resolved to wherever `node_modules/heroui-native` was installed. |
 | **Next.js** | `apps/web` | A UI library: shadcn/ui, [pixy-ui](#pixy-ui) or none. Better Auth, React Hook Form, Zod, Lucide React, nuqs, Sonner and a `cn` helper (clsx + tailwind-merge), already connected. |
+| **SwiftUI** | `apps/ios` | An Xcode project (iOS 18), named in PascalCase, with `Models/`, `ViewModels/`, `Views/` and `App/`, and a sample screen. `<pm> run ios:open` opens it and `<pm> run ios:build` compiles it; both need macOS. The project is created with Apple's `xcrun xcodeproj`; without it (an older Xcode, or not a Mac) a template for Xcode 16 or later is used. Its skill also has the rules to add PixyUI later. It is not a JavaScript workspace, so `build` and `dev` skip it. |
 
 You pick the UI library and the packages of each front-end app. shadcn/ui, HeroUI Native and every package are the defaults.
 
@@ -102,7 +118,7 @@ Both libraries use compound components with the same names (`Dialog.Root`, `Dial
 - **Oxc:** ESLint and Prettier are replaced by Oxlint and Oxfmt across the monorepo (`lint`, `format`, `format:check` scripts).
 - **Bun** (when you pick it): the whole suite replaces the other tools. `bun lint` and `bun fmt` use the same Oxc config files, `bun check` replaces `tsc --noEmit`, `bun test` replaces Vitest, and the API runs on Bun in development. `bun run compile` turns the API into one executable with `bun compile` (experimental). The agent instructions recommend `bun compile` for programs and `bun build --library` for new packages.
 - **VS Code:** `.vscode/` uses the TypeScript of the workspace and recommends the Oxc extension, plus the Bun one if you pick Bun.
-- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions, plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`) or for the library (`ui-library` and a `typescript-frontend` adapted to component libraries) in `.claude/skills/` or `.agents/skills/`. The frontend skill only ships the references of the apps you picked (such as `web.md`, `web-styling.md` or `web-pixy-ui.md`). With Claude Code and Expo, `apps/<expo>/.claude/settings.json` enables the official Expo plugin.
+- **AI agent files:** `CLAUDE.md` or `AGENTS.md` with project instructions (including the language for scripts), plus convention skills for the selected apps (`nestjs-backend`, `typescript-frontend`, `swiftui-app`) or for the library (`ui-library` and a `typescript-frontend` adapted to component libraries) in `.claude/skills/` or `.agents/skills/`. The frontend skill only ships the references of the apps you picked (such as `web.md`, `web-styling.md` or `web-pixy-ui.md`). With Claude Code and Expo, `apps/<expo>/.claude/settings.json` enables the official Expo plugin.
 - **External skills:** optional skills. `Klerith/fernando-skills` (`/spec` and `/spec-impl`) and `dickwu/apple-design-skill` (Apple Human Interface Guidelines, unofficial) are installed with `skills add`; `project-charter-ia` ships with the CLI. If the network fails, the CLI prints the command to retry and keeps going.
 
 ### Example result

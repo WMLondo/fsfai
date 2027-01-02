@@ -1,5 +1,6 @@
 import path from "node:path";
 import { log } from "@clack/prompts";
+import { jsApps } from "../apps/frameworks.js";
 import { appDir, projectRoot, WORKSPACE_VERSION } from "../apps/shared.js";
 import { run } from "../run.js";
 import { copyTemplateDir } from "../templates.js";
@@ -11,7 +12,7 @@ import { workspaceScript } from "./workspace-script.js";
 
 export const SHARED_PACKAGE = "@repo/shared";
 const TEMPLATE = "shared";
-const PACKAGE_DIR = path.join("packages", "shared");
+export const SHARED_DIR = path.join("packages", "shared");
 
 /** Vitest (Vite) puede traer esbuild, que instala su binario con un build script. */
 const PNPM_ALLOW_BUILDS: Readonly<Record<string, boolean>> = { esbuild: true };
@@ -27,23 +28,27 @@ export function sharedBuildCommand(pm: PackageManager): string {
 export async function createSharedPackage(options: AppsProjectOptions): Promise<void> {
   const root = projectRoot(options);
   const pm = options.packageManager;
-  await copyTemplateDir(TEMPLATE, path.join(root, PACKAGE_DIR), {
+  await copyTemplateDir(TEMPLATE, path.join(root, SHARED_DIR), {
     workspaceVersion: WORKSPACE_VERSION[pm],
     packageManager: pm,
     buildCommand: sharedBuildCommand(pm),
   });
-  for (const app of options.apps) {
-    const file = path.join(appDir(options, app), "package.json");
-    const pkg = await readPackageJson(file);
-    pkg.dependencies = { ...pkg.dependencies, [SHARED_PACKAGE]: WORKSPACE_VERSION[pm] };
-    await writePackageJson(file, pkg);
-  }
   // Los tipos que ven las apps salen de `dist/`.
   await setTurboTasks(root, { "check-types": { dependsOn: ["^build"] } });
   if (pm === "pnpm") {
     await allowPnpmBuilds(root, PNPM_ALLOW_BUILDS);
   }
-  log.step(`Creado ${SHARED_PACKAGE} en ${PACKAGE_DIR}`);
+  log.step(`Creado ${SHARED_PACKAGE} en ${SHARED_DIR}`);
+}
+
+/** Añade `@repo/shared` a las apps. Un proyecto de Xcode no puede usarlo. */
+export async function linkSharedPackage(options: AppsProjectOptions): Promise<void> {
+  for (const app of jsApps(options.apps)) {
+    const file = path.join(appDir(options, app), "package.json");
+    const pkg = await readPackageJson(file);
+    pkg.dependencies = { ...pkg.dependencies, [SHARED_PACKAGE]: WORKSPACE_VERSION[options.packageManager] };
+    await writePackageJson(file, pkg);
+  }
 }
 
 /** Primera compilación, para que el editor resuelva los tipos desde el inicio. Si falla, solo avisa. */

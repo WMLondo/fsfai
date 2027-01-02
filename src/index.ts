@@ -1,11 +1,9 @@
+import path from "node:path";
 import { intro, log, outro } from "@clack/prompts";
-import { AI_AGENT_LABELS } from "./ai/agents.js";
+import { AI_AGENT_LABELS, SCRIPT_LANGUAGE_LABELS } from "./ai/agents.js";
 import { EXTERNAL_SKILLS } from "./ai/external-skills.js";
-import { askExpoPackages, describeExpoPackages } from "./apps/expo.js";
-import { FRAMEWORKS } from "./apps/frameworks.js";
-import { askNestOptions, ORM_LABELS } from "./apps/nestjs.js";
-import { describeNextPackages } from "./apps/next-packages.js";
-import { askNextPackages } from "./apps/nextjs.js";
+import { runAdd } from "./add.js";
+import { askAppSelection, describeApp } from "./apps/app-selection.js";
 import { ensurePixyUiSession, pendingPixyUiCommands } from "./apps/pixy-ui.js";
 import { handleCliArgs } from "./cli-args.js";
 import { createProject } from "./create-project.js";
@@ -19,42 +17,19 @@ import {
   askProjectKind,
   askProjectName,
   askScope,
+  askScriptLanguage,
 } from "./prompts.js";
-import type { AppSelection, Framework, ProjectOptions } from "./types.js";
+import type { AppSelection, ProjectOptions } from "./types.js";
 import { describeUiLibrary } from "./ui-library/ui-library.js";
+import { validateAppName } from "./validate.js";
 
-async function askAppSelection(framework: Framework, name: string): Promise<AppSelection> {
-  switch (framework) {
-    case "nestjs":
-      return { framework, name, ...(await askNestOptions()) };
-    case "expo":
-      return { framework, name, ...(await askExpoPackages(name)) };
-    case "nextjs":
-      return { framework, name, ...(await askNextPackages(name)) };
-  }
-}
-
-function describeApp(app: AppSelection): string {
-  const base = `${FRAMEWORKS[app.framework].label}: apps/${app.name}`;
-  switch (app.framework) {
-    case "nestjs":
-      return `${base} (PostgreSQL + ${ORM_LABELS[app.orm]})`;
-    case "expo":
-      return `${base} (${describeExpoPackages(app.packages, app.pixyUi)})`;
-    case "nextjs":
-      return `${base} (${describeNextPackages(app.packages, app.pixyUi)})`;
-  }
-}
-
-async function askApps(): Promise<AppSelection[]> {
+async function askApps(projectName: string): Promise<AppSelection[]> {
   const frameworks = await askFrameworks();
   const apps: AppSelection[] = [];
   for (const framework of frameworks) {
-    const name = await askAppName(
-      framework,
-      apps.map((app) => app.name),
-    );
-    apps.push(await askAppSelection(framework, name));
+    const otherNames = apps.map((app) => app.name);
+    const name = await askAppName(framework, (value) => validateAppName(value, otherNames));
+    apps.push(await askAppSelection(framework, name, projectName));
   }
   return apps;
 }
@@ -67,21 +42,29 @@ function describeContents(options: ProjectOptions): string[] {
 async function askProjectOptions(): Promise<ProjectOptions> {
   const kind = await askProjectKind();
   const name = await askProjectName();
+  const root = path.resolve(process.cwd(), name);
   const packageManager = await askPackageManager();
   if (kind === "ui-library") {
     const scope = await askScope(name);
     const aiAgent = await askAiAgent();
+    const scriptLanguage = await askScriptLanguage();
     const externalSkills = await askExternalSkills();
-    return { kind, name, packageManager, scope, apps: [], aiAgent, externalSkills };
+    return { kind, name, root, packageManager, scope, apps: [], aiAgent, scriptLanguage, externalSkills };
   }
-  const apps = await askApps();
+  const apps = await askApps(name);
   const aiAgent = await askAiAgent();
+  const scriptLanguage = await askScriptLanguage();
   const externalSkills = await askExternalSkills();
-  return { kind, name, packageManager, apps, aiAgent, externalSkills };
+  return { kind, name, root, packageManager, apps, aiAgent, scriptLanguage, externalSkills };
 }
 
 async function main(): Promise<void> {
-  handleCliArgs(process.argv.slice(2));
+  const args = process.argv.slice(2);
+  handleCliArgs(args);
+  if (args[0] === "add") {
+    await runAdd(args.slice(1));
+    return;
+  }
   intro("fsfai");
 
   // Todas las preguntas antes de ejecutar nada.
@@ -93,6 +76,7 @@ async function main(): Promise<void> {
       `Proyecto: ${options.name}`,
       `Gestor:   ${options.packageManager}`,
       `Agente:   ${AI_AGENT_LABELS[options.aiAgent]}`,
+      ...(options.scriptLanguage ? [`Scripts:  ${SCRIPT_LANGUAGE_LABELS[options.scriptLanguage]}`] : []),
       `Skills:   ${
         options.externalSkills.length > 0
           ? options.externalSkills.map((id) => EXTERNAL_SKILLS[id].label).join(", ")

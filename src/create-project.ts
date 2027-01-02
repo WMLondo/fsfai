@@ -4,6 +4,7 @@ import { writeAgentFiles } from "./ai/write-agent-files.js";
 import { createExpoApp, installExpoPackages } from "./apps/expo.js";
 import { createNestApp } from "./apps/nestjs.js";
 import { createNextApp, installNextPackages } from "./apps/nextjs.js";
+import { createSwiftUiApp } from "./apps/swiftui.js";
 import { installPixyUi } from "./apps/pixy-ui.js";
 import { projectRoot } from "./apps/shared.js";
 import { cleanTurboTemplate, createTurbo } from "./create-turbo.js";
@@ -13,8 +14,9 @@ import {
   hasApiClient,
   linkToFrontApps,
 } from "./packages/api-client.js";
-import { buildSharedPackage, createSharedPackage } from "./packages/shared-package.js";
+import { buildSharedPackage, createSharedPackage, linkSharedPackage } from "./packages/shared-package.js";
 import { run } from "./run.js";
+import { writeProjectConfig } from "./project-config.js";
 import { setupBun } from "./tooling/bun.js";
 import { formatMonorepo, setupOxc } from "./tooling/oxc.js";
 import { writeRootReadme } from "./tooling/readme.js";
@@ -23,7 +25,7 @@ import { setupVscode } from "./tooling/vscode.js";
 import type { AppSelection, AppsProjectOptions, ProjectOptions } from "./types.js";
 import { createUiLibrary, finishUiLibrary } from "./ui-library/ui-library.js";
 
-async function createApp(options: ProjectOptions, app: AppSelection): Promise<void> {
+export async function createApp(options: ProjectOptions, app: AppSelection): Promise<void> {
   switch (app.framework) {
     case "nestjs":
       return createNestApp(options, app);
@@ -31,10 +33,12 @@ async function createApp(options: ProjectOptions, app: AppSelection): Promise<vo
       return createExpoApp(options, app);
     case "nextjs":
       return createNextApp(options, app);
+    case "swiftui":
+      return createSwiftUiApp(options, app);
   }
 }
 
-async function installDependencies(options: ProjectOptions): Promise<void> {
+export async function installDependencies(options: ProjectOptions): Promise<void> {
   log.step(`Instalando dependencias: ${options.packageManager} install`);
   const code = await run(options.packageManager, ["install"], {
     cwd: projectRoot(options),
@@ -46,12 +50,24 @@ async function installDependencies(options: ProjectOptions): Promise<void> {
   }
 }
 
+/** Paquetes de cada app front, con las CLI que los instalan. */
+export async function installAppPackages(options: AppsProjectOptions): Promise<void> {
+  for (const app of options.apps) {
+    if (app.framework === "expo") {
+      await installExpoPackages(options, app);
+    } else if (app.framework === "nextjs") {
+      await installNextPackages(options, app);
+    }
+  }
+}
+
 async function createApps(options: AppsProjectOptions): Promise<void> {
   for (const app of options.apps) {
     await createApp(options, app);
   }
   await addAppTaskScripts(projectRoot(options), options);
   await createSharedPackage(options);
+  await linkSharedPackage(options);
   if (hasApiClient(options)) {
     await createApiClientPackage(options);
     await linkToFrontApps(options);
@@ -61,13 +77,7 @@ async function createApps(options: AppsProjectOptions): Promise<void> {
   await installDependencies(options);
   await buildSharedPackage(options);
   // `expo install` necesita el `expo` local que instala el paso anterior.
-  for (const app of options.apps) {
-    if (app.framework === "expo") {
-      await installExpoPackages(options, app);
-    } else if (app.framework === "nextjs") {
-      await installNextPackages(options, app);
-    }
-  }
+  await installAppPackages(options);
   await installPixyUi(options);
   // Una sola vez, con todo instalado; un fallo solo avisa (SPEC 07).
   if (hasApiClient(options)) {
@@ -100,5 +110,6 @@ export async function createProject(options: ProjectOptions): Promise<void> {
   await writeAgentFiles(options);
   // Los repos dependen de la red; un fallo solo avisa (SPEC 08).
   await installExternalSkills(options);
+  await writeProjectConfig(options);
   await formatMonorepo(root, options.packageManager);
 }

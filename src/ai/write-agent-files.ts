@@ -1,4 +1,5 @@
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { log } from "@clack/prompts";
 import { BACKEND_FRAMEWORKS, FRAMEWORKS, FRONTEND_FRAMEWORKS } from "../apps/frameworks.js";
@@ -16,6 +17,7 @@ import type {
   NextAppSelection,
   PixyUiMode,
   ProjectOptions,
+  ScriptLanguage,
 } from "../types.js";
 import { AGENT_TARGETS } from "./agents.js";
 import { EXTERNAL_SKILLS, externalSkillCommand, formatCommand } from "./external-skills.js";
@@ -81,6 +83,12 @@ function buildRules(options: ProjectOptions): string {
       `- Whenever you touch code in ${appPaths(frontend)} or any frontend/mobile code, always use the \`typescript-frontend\` skill.`,
     );
   }
+  const swift = appsOf(options, ["swiftui"]);
+  if (swift.length > 0) {
+    rules.push(
+      `- Whenever you touch code in ${appPaths(swift)} or any Swift code, always use the \`swiftui-app\` skill. That app cannot import \`packages/*\`.`,
+    );
+  }
   if (backend.length > 0) {
     rules.push(
       `- Never run the API e2e tests (\`${options.packageManager} run test:e2e\`, or any \`*.e2e-spec.ts\` file): they take too long. Write or update them, then tell the user which e2e files to run themselves. Unit tests (\`${options.packageManager} run test\`) are fine.`,
@@ -104,8 +112,37 @@ function buildExternalSkills(options: ProjectOptions): string {
   return ["", "## External skills", "", ...lines].join("\n");
 }
 
-/** Genera el archivo de instrucciones del agente y sus skills en la raíz del monorepo. */
-export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
+async function renderScriptsSection(language: ScriptLanguage): Promise<string> {
+  return (await renderTemplate(`agent/scripts-${language}.md`)).trimEnd();
+}
+
+/**
+ * Añade la sección de scripts al final de las instrucciones de un proyecto que no la tiene. Devuelve el archivo si cambia.
+ */
+export async function appendScriptsSection(options: ProjectOptions, language: ScriptLanguage): Promise<string | undefined> {
+  const { instructionsFile } = AGENT_TARGETS[options.aiAgent];
+  const file = path.join(projectRoot(options), instructionsFile);
+  if (!existsSync(file)) {
+    return undefined;
+  }
+  const content = await readFile(file, "utf8");
+  const section = await renderScriptsSection(language);
+  const [heading] = section.split("\n");
+  if (content.split(/\r?\n/).includes(heading)) {
+    log.warn(`${instructionsFile} ya tiene la sección "${heading.replace("## ", "")}" y no se toca.`);
+    return undefined;
+  }
+  await writeFile(file, `${content.trimEnd()}\n\n${section}\n`);
+  return instructionsFile;
+}
+
+type OnStep = (message: string) => void;
+
+/**
+ * Genera el archivo de instrucciones del agente y sus skills en la raíz del monorepo. `fsfai add` también la usa con una
+ * raíz temporal, sin mensajes, para saber qué cambia.
+ */
+export async function writeAgentFiles(options: ProjectOptions, onStep: OnStep = log.step): Promise<void> {
   const root = projectRoot(options);
   const target = AGENT_TARGETS[options.aiAgent];
 
@@ -121,19 +158,21 @@ export async function writeAgentFiles(options: ProjectOptions): Promise<void> {
     rules: buildRules(options),
     bunToolchain: options.packageManager === "bun" ? (await renderTemplate("agent/bun.md")).trimEnd() : "",
     ...TOOL_LABELS[options.packageManager],
+    scripts: options.scriptLanguage ? await renderScriptsSection(options.scriptLanguage) : "",
     externalSkills: buildExternalSkills(options),
   });
   await writeFile(path.join(root, target.instructionsFile), instructions);
-  log.step(`Creado ${target.instructionsFile}`);
+  onStep(`Creado ${target.instructionsFile}`);
 
   const skillsDir = path.join(root, target.skillsDir);
-  await writeBackendSkill(options, skillsDir);
-  await writeFrontendSkill(options, skillsDir);
-  await writeUiLibrarySkills(options, skillsDir);
-  await writeExpoAgentSettings(options);
+  await writeBackendSkill(options, skillsDir, onStep);
+  await writeFrontendSkill(options, skillsDir, onStep);
+  await writeSwiftUiSkill(options, skillsDir, onStep);
+  await writeUiLibrarySkills(options, skillsDir, onStep);
+  await writeExpoAgentSettings(options, onStep);
 }
 
-async function writeUiLibrarySkills(options: ProjectOptions, skillsDir: string): Promise<void> {
+async function writeUiLibrarySkills(options: ProjectOptions, skillsDir: string, onStep: OnStep): Promise<void> {
   if (options.kind !== "ui-library") {
     return;
   }
@@ -148,14 +187,14 @@ async function writeUiLibrarySkills(options: ProjectOptions, skillsDir: string):
     packageManager: options.packageManager,
     ...TOOL_LABELS[options.packageManager],
   });
-  log.step(`Creadas las skills ui-library y typescript-frontend en ${path.relative(projectRoot(options), skillsDir)}`);
+  onStep(`Creadas las skills ui-library y typescript-frontend en ${path.relative(projectRoot(options), skillsDir)}`);
 }
 
 // Plugin oficial de Expo para Claude Code, activado solo dentro de la app Expo.
 const EXPO_CLAUDE_SETTINGS = { enabledPlugins: { "expo@claude-plugins-official": true } };
 
 /** Con Claude Code, `apps/<expo>/.claude/settings.json` activa el plugin de Expo. */
-async function writeExpoAgentSettings(options: ProjectOptions): Promise<void> {
+async function writeExpoAgentSettings(options: ProjectOptions, onStep: OnStep): Promise<void> {
   const expo = options.apps.find((app): app is ExpoAppSelection => app.framework === "expo");
   if (!expo || options.aiAgent !== "claude") {
     return;
@@ -163,10 +202,24 @@ async function writeExpoAgentSettings(options: ProjectOptions): Promise<void> {
   const dir = path.join(appDir(options, expo), ".claude");
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, "settings.json"), `${JSON.stringify(EXPO_CLAUDE_SETTINGS, null, 2)}\n`);
-  log.step(`Activado el plugin de Expo para Claude Code en apps/${expo.name}/.claude/settings.json`);
+  onStep(`Activado el plugin de Expo para Claude Code en apps/${expo.name}/.claude/settings.json`);
 }
 
-async function writeBackendSkill(options: ProjectOptions, skillsDir: string): Promise<void> {
+async function writeSwiftUiSkill(options: ProjectOptions, skillsDir: string, onStep: OnStep): Promise<void> {
+  const app = options.apps.find((app) => app.framework === "swiftui");
+  if (!app) {
+    return;
+  }
+  await copyTemplateDir("skills/swiftui-app", path.join(skillsDir, "swiftui-app"), {
+    swiftAppPath: `apps/${app.name}`,
+    appName: app.name,
+    productName: app.productName,
+    packageManager: options.packageManager,
+  });
+  onStep(`Creada la skill swiftui-app en ${path.relative(projectRoot(options), skillsDir)}`);
+}
+
+async function writeBackendSkill(options: ProjectOptions, skillsDir: string, onStep: OnStep): Promise<void> {
   const nest = options.apps.find((app) => app.framework === "nestjs");
   if (!nest) {
     return;
@@ -183,7 +236,7 @@ async function writeBackendSkill(options: ProjectOptions, skillsDir: string): Pr
   for (const orm of ORMS.filter((orm) => orm !== nest.orm)) {
     await rm(path.join(skillDir, "references", `${orm}.md`), { force: true });
   }
-  log.step(`Creada la skill nestjs-backend en ${path.relative(projectRoot(options), skillsDir)}`);
+  onStep(`Creada la skill nestjs-backend en ${path.relative(projectRoot(options), skillsDir)}`);
 }
 
 // Comandos para ejecutar un binario local (p. ej. la CLI de shadcn) por gestor.
@@ -308,7 +361,7 @@ const STACK_REFERENCE_FILES = [
   "mobile-pixy-ui.md",
 ];
 
-async function writeFrontendSkill(options: ProjectOptions, skillsDir: string): Promise<void> {
+async function writeFrontendSkill(options: ProjectOptions, skillsDir: string, onStep: OnStep): Promise<void> {
   const frontend = appsOf(options, FRONTEND_FRAMEWORKS);
   if (frontend.length === 0) {
     return;
@@ -343,5 +396,5 @@ async function writeFrontendSkill(options: ProjectOptions, skillsDir: string): P
   for (const file of STACK_REFERENCE_FILES.filter((file) => !kept.has(file))) {
     await rm(path.join(skillDir, "references", file), { force: true });
   }
-  log.step(`Creada la skill typescript-frontend en ${path.relative(projectRoot(options), skillsDir)}`);
+  onStep(`Creada la skill typescript-frontend en ${path.relative(projectRoot(options), skillsDir)}`);
 }

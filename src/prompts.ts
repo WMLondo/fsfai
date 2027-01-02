@@ -1,9 +1,9 @@
 import { cancel, confirm, isCancel, multiselect, select, text } from "@clack/prompts";
-import { AI_AGENT_LABELS } from "./ai/agents.js";
+import { AI_AGENT_LABELS, SCRIPT_LANGUAGE_LABELS } from "./ai/agents.js";
 import { describeExternalSkill, EXTERNAL_SKILL_IDS, EXTERNAL_SKILLS } from "./ai/external-skills.js";
 import { FRAMEWORK_ORDER, FRAMEWORKS } from "./apps/frameworks.js";
-import type { AiAgent, ExternalSkillId, Framework, PackageManager, ProjectKind } from "./types.js";
-import { validateAppName, validateProjectName, validateScope } from "./validate.js";
+import type { AiAgent, ExternalSkillId, Framework, PackageManager, ProjectKind, ScriptLanguage } from "./types.js";
+import { validateProjectName, validateScope } from "./validate.js";
 
 export function exitOnCancel<T>(value: T): Exclude<T, symbol> {
   if (isCancel(value)) {
@@ -54,7 +54,7 @@ export async function askProjectKind(): Promise<ProjectKind> {
       message: "¿Qué tipo de proyecto?",
       initialValue: "apps",
       options: [
-        { value: "apps", label: "Apps", hint: "NestJS, Expo y/o Next.js" },
+        { value: "apps", label: "Apps", hint: "NestJS, Expo, Next.js y/o SwiftUI" },
         {
           value: "ui-library",
           label: "Librería UI",
@@ -77,7 +77,7 @@ export async function askScope(projectName: string): Promise<string> {
   return scope.trim();
 }
 
-/** Multiselect de frameworks. Devuelve los elegidos en orden: nestjs, expo, nextjs. */
+/** Multiselect de frameworks. Devuelve los elegidos en el orden de `FRAMEWORK_ORDER`. */
 export async function askFrameworks(): Promise<Framework[]> {
   const selected = exitOnCancel(
     await multiselect<Framework>({
@@ -92,16 +92,26 @@ export async function askFrameworks(): Promise<Framework[]> {
   return FRAMEWORK_ORDER.filter((framework) => selected.includes(framework));
 }
 
+/** Un solo framework, para `fsfai add`. */
+export async function askFramework(available: ReadonlyArray<Framework>): Promise<Framework> {
+  return exitOnCancel(
+    await select<Framework>({
+      message: "¿Qué proyecto quieres añadir?",
+      options: available.map((framework) => ({ value: framework, label: FRAMEWORKS[framework].label })),
+    }),
+  );
+}
+
 export async function askAppName(
   framework: Framework,
-  otherNames: ReadonlyArray<string>,
+  validate: (value: string | undefined) => string | undefined,
 ): Promise<string> {
   const { label, defaultAppName } = FRAMEWORKS[framework];
   const name = exitOnCancel(
     await text({
       message: `Nombre de la app ${label}`,
       initialValue: defaultAppName,
-      validate: (value) => validateAppName(value, otherNames),
+      validate,
     }),
   );
   return name.trim();
@@ -115,6 +125,19 @@ export async function askAiAgent(): Promise<AiAgent> {
       options: [
         { value: "claude", label: AI_AGENT_LABELS.claude },
         { value: "other", label: AI_AGENT_LABELS.other },
+      ],
+    }),
+  );
+}
+
+export async function askScriptLanguage(): Promise<ScriptLanguage> {
+  return exitOnCancel(
+    await select<ScriptLanguage>({
+      message: "¿Qué lenguaje debe usar la IA para crear scripts?",
+      initialValue: "rust",
+      options: [
+        { value: "rust", label: SCRIPT_LANGUAGE_LABELS.rust },
+        { value: "python", label: SCRIPT_LANGUAGE_LABELS.python },
       ],
     }),
   );

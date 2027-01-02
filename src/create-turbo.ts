@@ -20,7 +20,7 @@ const PACKAGE_MANAGER_FLAG = "--package-manager";
 // Partes del ejemplo `basic` de create-turbo que no se usan.
 const TEMPLATE_LEFTOVERS = ["apps/web", "apps/docs", "packages/ui"];
 
-async function ensurePackageManagerInstalled(pm: PackageManager): Promise<void> {
+export async function ensurePackageManagerInstalled(pm: PackageManager): Promise<void> {
   const code = await run(pm, ["--version"], { stdio: "ignore" });
   if (code !== 0) {
     log.error(

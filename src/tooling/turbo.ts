@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { AppsProjectOptions, Framework } from "../types.js";
+import { jsApps } from "../apps/frameworks.js";
+import type { AppsProjectOptions, JsAppSelection } from "../types.js";
 import { readPackageJson, writePackageJson } from "./package-json.js";
 
 export type TurboTask = {
@@ -44,7 +45,7 @@ export async function setupTurboTasks(root: string): Promise<void> {
 }
 
 /** Scripts que las tareas de la raíz esperan en cada app. Los que la app ya trae se respetan. */
-const APP_TASK_SCRIPTS: Record<Framework, Readonly<Record<string, string>>> = {
+const APP_TASK_SCRIPTS: Record<JsAppSelection["framework"], Readonly<Record<string, string>>> = {
   nestjs: { "check-types": "tsc --noEmit" },
   expo: { dev: "expo start", "check-types": "tsc --noEmit" },
   // Los tipos de las rutas se generan: sin `typegen` fallaría antes del primer `next dev`.
@@ -52,7 +53,7 @@ const APP_TASK_SCRIPTS: Record<Framework, Readonly<Record<string, string>>> = {
 };
 
 export async function addAppTaskScripts(root: string, options: AppsProjectOptions): Promise<void> {
-  for (const app of options.apps) {
+  for (const app of jsApps(options.apps)) {
     const file = path.join(root, "apps", app.name, "package.json");
     const pkg = await readPackageJson(file);
     pkg.scripts = { ...APP_TASK_SCRIPTS[app.framework], ...pkg.scripts };

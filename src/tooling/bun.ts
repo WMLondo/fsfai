@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { log } from "@clack/prompts";
@@ -62,11 +63,23 @@ export async function setupBun(options: ProjectOptions): Promise<void> {
   await updatePackageJson(root, (pkg) => {
     pkg.scripts = { ...pkg.scripts, ...ROOT_SCRIPTS };
   });
-  for (const dir of await workspaces(root)) {
+  await setupBunWorkspaces(options, await workspaces(root));
+  log.step("Configurada la suite de Bun: bun lint, bun fmt, bun check y bun test");
+}
+
+/** Pasa a Bun solo las carpetas `dirs` (rutas absolutas) y la api de `options.apps`, sin tocar el resto del repositorio. */
+export async function setupBunWorkspaces(options: ProjectOptions, dirs: ReadonlyArray<string>): Promise<void> {
+  if (options.packageManager !== "bun") {
+    return;
+  }
+  const root = projectRoot(options);
+  for (const dir of dirs) {
     await updatePackageJson(dir, adaptScripts);
   }
-  // Los dos tipos de proyecto tienen `packages/shared`.
-  await replaceVitest(path.join(root, "packages", "shared"), SHARED_TESTS);
+  const sharedDir = path.join(root, "packages", "shared");
+  if (dirs.includes(sharedDir)) {
+    await replaceVitest(sharedDir, SHARED_TESTS);
+  }
 
   if (options.kind === "ui-library") {
     await writeFile(path.join(root, BUN_CONFIG), LIBRARY_INSTALL_CONFIG);
@@ -78,7 +91,6 @@ export async function setupBun(options: ProjectOptions): Promise<void> {
   if (nest) {
     await configureNest(options, root, nest);
   }
-  log.step("Configurada la suite de Bun: bun lint, bun fmt, bun check y bun test");
 }
 
 async function updatePackageJson(dir: string, update: (pkg: PackageJson) => void): Promise<void> {
@@ -92,8 +104,10 @@ async function workspaces(root: string): Promise<string[]> {
   const dirs: string[] = [];
   for (const parent of WORKSPACE_DIRS) {
     for (const entry of await readdir(path.join(root, parent), { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        dirs.push(path.join(root, parent, entry.name));
+      const dir = path.join(root, parent, entry.name);
+      // Un proyecto de Xcode no tiene `package.json`.
+      if (entry.isDirectory() && existsSync(path.join(dir, "package.json"))) {
+        dirs.push(dir);
       }
     }
   }

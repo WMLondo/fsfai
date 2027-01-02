@@ -109,6 +109,12 @@ export async function createNestApp(options: ProjectOptions, app: NestAppSelecti
     "--skip-git",
     "--skip-install",
     "--strict",
+    // Sin preguntas: fsfai usa ESM, quita Observe y escribe sus propias skills.
+    "--type",
+    "esm",
+    "--no-observe",
+    "--skip-skills",
+    "--no-interactive",
   ]);
   await removeNestedGit(options, app);
   await configureNestApp(options, app);
@@ -267,6 +273,30 @@ function trustedOrigins(options: ProjectOptions): string {
   return [NEXT_DEV_ORIGIN, ...expoSchemes].join(",");
 }
 
+/** Al añadir Expo a un proyecto con API, su scheme tiene que estar en `TRUSTED_ORIGINS`: sin él, Better Auth la rechaza. */
+export async function trustExpoApp(options: ProjectOptions, expoName: string): Promise<void> {
+  const nest = options.apps.find((app) => app.framework === "nestjs");
+  if (!nest) {
+    return;
+  }
+  const origin = `${expoName}://`;
+  for (const name of [ENV_SAMPLE, ENV_FILE]) {
+    const file = path.join(appDir(options, nest), name);
+    if (!existsSync(file)) {
+      continue;
+    }
+    const content = await readFile(file, "utf8");
+    const updated = content.replace(/^TRUSTED_ORIGINS=(.*)$/m, (line, value: string) => {
+      const origins = value.split(",").map((item) => item.trim()).filter(Boolean);
+      return origins.includes(origin) ? line : `TRUSTED_ORIGINS=${[...origins, origin].join(",")}`;
+    });
+    if (updated !== content) {
+      await writeFile(file, updated);
+      log.step(`Añadido ${origin} a TRUSTED_ORIGINS en apps/${nest.name}/${name}`);
+    }
+  }
+}
+
 function templateVars(options: ProjectOptions, app: NestAppSelection): TemplateVars {
   return {
     projectName: options.name,
@@ -316,15 +346,20 @@ async function copyCommonTemplate(
 /** Postgres local en la raíz (`docker-compose.yml`), con los datos de `DATABASE_URL` de `.env.sample`. */
 async function writeDockerCompose(options: ProjectOptions): Promise<void> {
   const root = projectRoot(options);
-  await writeFile(
-    path.join(root, COMPOSE_FILE),
-    await renderTemplate(path.join(TEMPLATES, COMPOSE_FILE), {
-      projectName: options.name,
-      packageManager: options.packageManager,
-    }),
-  );
+  const file = path.join(root, COMPOSE_FILE);
+  if (existsSync(file)) {
+    log.warn(`${COMPOSE_FILE} ya existe y no se toca: añade ahí el Postgres que usa DATABASE_URL en apps/*/.env.`);
+  } else {
+    await writeFile(
+      file,
+      await renderTemplate(path.join(TEMPLATES, COMPOSE_FILE), {
+        projectName: options.name,
+        packageManager: options.packageManager,
+      }),
+    );
+  }
   await updatePackageJson(root, (pkg) => {
-    pkg.scripts = { ...pkg.scripts, ...INFRA_SCRIPTS };
+    pkg.scripts = { ...INFRA_SCRIPTS, ...pkg.scripts };
   });
 }
 

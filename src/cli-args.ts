@@ -4,6 +4,8 @@ const HELP = `fsfai — genera un monorepo Turborepo ya configurado
 
 Uso:
   fsfai                    inicia el asistente interactivo
+  fsfai add [tipo] [nombre] añade un proyecto al repositorio actual
+                            (tipo: nestjs, expo, nextjs o swiftui)
   npm create @alejandrohn/fsfai
   pnpm create @alejandrohn/fsfai
   bun create @alejandrohn/fsfai

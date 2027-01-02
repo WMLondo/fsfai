@@ -1,4 +1,4 @@
-import type { AiAgent } from "../types.js";
+import type { AiAgent, ScriptLanguage } from "../types.js";
 
 // `skillsCliAgent`: valor de `-a` en `skills add` (SPEC 08).
 export const AGENT_TARGETS: Record<
@@ -13,3 +13,5 @@ export const AI_AGENT_LABELS: Record<AiAgent, string> = {
   claude: "Claude Code",
   other: "Otro (AGENTS.md)",
 };
+
+export const SCRIPT_LANGUAGE_LABELS: Record<ScriptLanguage, string> = { rust: "Rust", python: "Python" };

@@ -20,4 +20,6 @@ From the monorepo root:
 ## Mandatory rules
 
 {{rules}}
+
+{{scripts}}
 {{bunToolchain}}{{externalSkills}}
